@@ -11,7 +11,7 @@ class AuthHelper
     public static function validateLoginRequest(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'email'     => 'required|string|email',
+            'email'     => 'required|string',
             'password'  => 'required|string',
             'remember'  => 'required|boolean',
         ]);

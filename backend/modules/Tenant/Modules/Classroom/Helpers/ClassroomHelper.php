@@ -54,7 +54,7 @@ class ClassroomHelper
 
     public static function validateASTAccess($person_id, $rol_id, $classroom_id)
     {
-        $is_secretary = in_array($rol_id, [RolTenant::SECRETARY, RolTenant::ADMINISTRADOR, RolTenant::DIRECTOR_GENERAL, RolTenant::JEFE_UNIDAD_ACADEMICA, RolTenant::COORDINADOR_ACADEMICO]);
+        $is_secretary = in_array($rol_id, [RolTenant::SECRETARY, RolTenant::ADMINISTRADOR]);
 
         $is_teacher = Teacher::select()
             ->where('person_id', $person_id)
@@ -63,10 +63,6 @@ class ClassroomHelper
 
         if (!$is_secretary && !$is_teacher) {
             throw new Exception("No tienes permisos para realizar esta acción");
-        }
-
-        if ((int) $rol_id === RolTenant::COORDINADOR_ACADEMICO) {
-            \Modules\Tenant\Modules\Management\Helpers\StudyProgramHelper::validateClassroomAccess((int) $classroom_id);
         }
     }
 
@@ -100,7 +96,11 @@ class ClassroomHelper
 
     public static function validateASTSAccess($person_id, $rol_id, $classroom_id)
     {
-        $is_secretary = in_array($rol_id, [RolTenant::SECRETARY, RolTenant::ADMINISTRADOR, RolTenant::DIRECTOR_GENERAL, RolTenant::JEFE_UNIDAD_ACADEMICA, RolTenant::COORDINADOR_ACADEMICO]);
+        $is_secretary = in_array((int) $rol_id, [
+            RolTenant::SECRETARY,
+            RolTenant::ADMINISTRADOR,
+            RolTenant::QUALITY_HEAD,
+        ], true);
 
         $is_teacher = Teacher::select()
             ->where('person_id', $person_id)
@@ -114,10 +114,6 @@ class ClassroomHelper
 
         if (!$is_secretary && !$is_teacher && !$is_student) {
             throw new Exception("No formas parte de esta clase");
-        }
-
-        if ((int) $rol_id === RolTenant::COORDINADOR_ACADEMICO) {
-            \Modules\Tenant\Modules\Management\Helpers\StudyProgramHelper::validateClassroomAccess((int) $classroom_id);
         }
     }
 

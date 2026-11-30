@@ -18,9 +18,19 @@ class UserController extends Controller
         return UserUseCases::list($request);
     }
 
+    public function candidates(Request $request)
+    {
+        return UserUseCases::candidates($request);
+    }
+
     public function create(Request $request)
     {
         return UserUseCases::create($request);
+    }
+
+    public function assignRole(Request $request)
+    {
+        return UserUseCases::assignRole($request);
     }
 
     public function update(int $id, Request $request)
@@ -53,8 +63,8 @@ class UserController extends Controller
         return UserUseCases::disable($id);
     }
 
-    public function delete(int $id)
+    public function delete(int $id, Request $request)
     {
-        return UserUseCases::delete($id);
+        return UserUseCases::delete($id, $request);
     }
 }

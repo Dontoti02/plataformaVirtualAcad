@@ -11,6 +11,30 @@ use Modules\Tenant\Modules\User\Models\User;
 
 class UserHelper
 {
+    public static function studentStatuses(): array
+    {
+        return [
+            'ACTIVO',
+            'INACTIVO POR TRASLADO',
+            'INACTIVO POR RETIRO',
+        ];
+    }
+
+    public static function creatableRoleIds(): array
+    {
+        return [
+            RolTenant::SECRETARY,
+            RolTenant::TEACHER,
+            RolTenant::STUDENT,
+            RolTenant::ADMINISTRADOR,
+            RolTenant::TRAINING_ADMINISTRADOR,
+            RolTenant::TRAINING_TEACHER,
+            RolTenant::TRAINING_STUDENT,
+            RolTenant::COMPANY,
+            RolTenant::QUALITY_HEAD,
+        ];
+    }
+
     public static function validateListRequest(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -32,12 +56,7 @@ class UserHelper
         $user_login = User::find($session->id);
 
         $is_secretary = $user_login->rol_id === RolTenant::SECRETARY;
-        $is_admin = in_array($user_login->rol_id, [
-            RolTenant::ADMINISTRADOR,
-            RolTenant::DIRECTOR_GENERAL,
-            RolTenant::JEFE_UNIDAD_ACADEMICA,
-            RolTenant::COORDINADOR_ACADEMICO,
-        ]);
+        $is_admin = $user_login->rol_id === RolTenant::ADMINISTRADOR;
 
         $user = User::byKey('id', $id);
 
@@ -50,53 +69,116 @@ class UserHelper
 
     public static function validateCreateRequest(Request $request)
     {
-        $roles = implode(',', [
-            RolTenant::ADMINISTRADOR,
-            RolTenant::TRAINING_ADMINISTRADOR,
-            RolTenant::DIRECTOR_GENERAL,
-            RolTenant::JEFE_UNIDAD_ACADEMICA,
-            RolTenant::COORDINADOR_ACADEMICO,
-        ]);
-
-        $rolIds = array_map('intval', is_array($request->rol_ids) ? $request->rol_ids : []);
-        $requiresStudyProgram = in_array(RolTenant::COORDINADOR_ACADEMICO, $rolIds, true);
+        $roles = implode(',', self::creatableRoleIds());
+        $docRule = $request->input('document_type') === 'D.N.I.'
+            ? 'required|string|size:8|unique:person,document_number'
+            : 'required|string|min:6|max:20|unique:person,document_number';
 
         $validator = Validator::make($request->all(), [
-            "document_type"       => "required|string|exists:person,document_type",
-            "document_number"     => "required|string|size:8|unique:person,document_number",
-            "names"               => "required|string",
-            "phone"               => "required|string|size:9",
-            "email"               => "required|email|unique:user,email",
-            "rol_ids"             => "required|array",
-            "rol_ids.*"           => "required|numeric|exists:rol,id|in:" . $roles,
-            "study_program_ids"   => $requiresStudyProgram ? "required|array|min:1" : "nullable|array",
-            "study_program_ids.*" => "required|numeric|exists:study_program,id",
+            "document_type"     => "required|string|exists:person,document_type",
+            "document_number"   => $docRule,
+            "names"             => "required|string",
+            "phone"             => "required|string|size:9",
+            "email"             => "required|email|unique:user,email",
+            "rol_ids"           => "required|array|min:1",
+            "rol_ids.*"         => "required|numeric|exists:rol,id|in:" . $roles,
         ]);
+
+        if ($validator->fails()) {
+            throw new Exception($validator->errors()->first());
+        }
+
+        $rolIds = array_values(array_unique(array_map('intval', $request->input('rol_ids', []))));
+        if (in_array(RolTenant::STUDENT, $rolIds, true)) {
+            self::validateStudentAcademicRequest($request, true);
+        }
+    }
+
+    public static function validateAssignRoleRequest(Request $request, bool $needsEmail, bool $needsStudentAcademic = false)
+    {
+        $roles = implode(',', self::creatableRoleIds());
+
+        $validator = Validator::make($request->all(), [
+            "person_id" => "required|integer|exists:person,id",
+            "rol_ids"   => "required|array|min:1",
+            "rol_ids.*" => "required|numeric|exists:rol,id|in:" . $roles,
+            "email"     => $needsEmail ? "required|email|unique:user,email" : "nullable|email",
+            "phone"     => "nullable|string|size:9",
+        ]);
+
+        if ($validator->fails()) {
+            throw new Exception($validator->errors()->first());
+        }
+
+        if ($needsStudentAcademic || $request->filled('study_program_id') || $request->filled('cycle_id')) {
+            self::validateStudentAcademicRequest($request, $needsStudentAcademic);
+        }
+    }
+
+    public static function validateStudentAcademicRequest(Request $request, bool $required = true): void
+    {
+        $rule = $required ? 'required' : 'nullable';
+        $statuses = implode(',', self::studentStatuses());
+
+        $validator = Validator::make(
+            $request->all(),
+            [
+                'period_id'        => 'nullable|integer|exists:period,id',
+                'study_program_id' => "$rule|integer|exists:study_program,id",
+                'cycle_id'         => "$rule|integer|exists:cycle,id",
+                'student_status'   => "nullable|string|in:$statuses",
+            ],
+            [],
+            [
+                'period_id'        => 'periodo académico',
+                'study_program_id' => 'carrera / programa de estudios',
+                'cycle_id'         => 'semestre / ciclo',
+                'student_status'   => 'estado de matrícula',
+            ]
+        );
 
         if ($validator->fails()) {
             throw new Exception($validator->errors()->first());
         }
     }
 
-    public static function validateUpdateRequest(Request $request, User $user, $is_admin)
+    public static function validateUpdateRolesRequest(Request $request): void
+    {
+        $roles = implode(',', self::creatableRoleIds());
+
+        $validator = Validator::make(
+            $request->all(),
+            [
+                'rol_ids'   => 'required|array|min:1',
+                'rol_ids.*' => 'required|numeric|exists:rol,id|in:' . $roles,
+            ],
+            [
+                'rol_ids.required' => 'Debe asignar al menos un rol al usuario.',
+                'rol_ids.min'      => 'Debe asignar al menos un rol al usuario.',
+            ],
+            [
+                'rol_ids' => 'roles',
+            ]
+        );
+
+        if ($validator->fails()) {
+            throw new Exception($validator->errors()->first());
+        }
+    }
+
+    public static function validateUpdateRequest(Request $request, User $user, $is_manageable)
     {
         $exceptIdPerson = $user->person_id;
         $exceptIdUser = $user->id;
-        $required = $is_admin ? 'required' : 'nullable';
-        $isCoordinator = $user->roles()
-            ->where('rol.id', RolTenant::COORDINADOR_ACADEMICO)
-            ->exists();
+        $required = $is_manageable ? 'required' : 'nullable';
+        $docLength = $request->input('document_type') === 'D.N.I.' ? 'size:8' : 'min:6|max:20';
 
         $validator = Validator::make($request->all(), [
-            "document_type"       => "$required|string|exists:person,document_type",
-            "document_number"     => "$required|string|size:8|unique:person,document_number,$exceptIdPerson",
-            "names"               => "$required|string",
-            "phone"               => "required|string|size:9",
-            "email"               => "required|email|unique:user,email,$exceptIdUser",
-            "study_program_ids"   => ($isCoordinator && $request->exists('study_program_ids'))
-                ? "required|array|min:1"
-                : "nullable|array",
-            "study_program_ids.*" => "required|numeric|exists:study_program,id",
+            "document_type"     => "$required|string|exists:person,document_type",
+            "document_number"   => "$required|string|$docLength|unique:person,document_number,$exceptIdPerson",
+            "names"             => "$required|string",
+            "phone"             => "required|string|size:9",
+            "email"             => "required|email|unique:user,email,$exceptIdUser",
         ]);
 
         if ($validator->fails()) {
@@ -134,13 +216,7 @@ class UserHelper
 
         $user = User::byKey('id', $id);
 
-        if (!in_array($user_login->rol_id, [
-            RolTenant::SECRETARY,
-            RolTenant::ADMINISTRADOR,
-            RolTenant::DIRECTOR_GENERAL,
-            RolTenant::JEFE_UNIDAD_ACADEMICA,
-            RolTenant::COORDINADOR_ACADEMICO,
-        ])) {
+        if (!in_array($user_login->rol_id, [RolTenant::SECRETARY, RolTenant::ADMINISTRADOR])) {
             throw new Exception("No tienes permisos para realizar esta acción");
         }
 

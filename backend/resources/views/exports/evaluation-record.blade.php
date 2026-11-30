@@ -9,9 +9,12 @@
     $scale = $widestSection > 26 ? 'xs' : ($widestSection > 16 ? 'sm' : 'md');
 @endphp
 <!DOCTYPE html>
-<html>
+<html lang="es">
 
 <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta charset="UTF-8">
+    <title>{{ $heading ?? $title }}</title>
     <style>
         @page {
             margin: 2.4cm 0.9cm 1.2cm 0.9cm;
@@ -24,14 +27,20 @@
 
 <body>
     <div class="header">
-        <div class="header-bar">
-            <p class="header-name">{{ $institutionName }}</p>
-            @if ($institutionLogo)
-                <img class="header-logo"
-                    src="data:image/{{ mime_content_type(storage_path("app/$institutionLogo")) }};base64,{{ base64_encode(file_get_contents(storage_path("app/$institutionLogo"))) }}"
-                    alt="Logo">
-            @endif
-        </div>
+        <table class="header-table">
+            <tr>
+                <td class="header-name-cell">
+                    <p class="header-name">{{ $institutionName }}</p>
+                </td>
+                @if ($institutionLogo)
+                    <td class="header-logo-cell">
+                        <img class="header-logo"
+                            src="data:{{ mime_content_type(storage_path("app/$institutionLogo")) }};base64,{{ base64_encode(file_get_contents(storage_path("app/$institutionLogo"))) }}"
+                            alt="Logo">
+                    </td>
+                @endif
+            </tr>
+        </table>
     </div>
 
     @foreach ($capacities as $indexCapacity => $capacity)

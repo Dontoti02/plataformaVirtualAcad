@@ -356,16 +356,7 @@ class ImportRepository
                 $totalStaffs++;
             }
 
-            $allowedStaffRoles = [
-                'SECRETARIO ACADÉMICO', 'SECRETARIO ACADEMICO',
-                'DOCENTE',
-                'ADMINISTRADOR',
-                'DIRECTOR GENERAL',
-                'JEFE DE UNIDAD ACADÉMICA', 'JEFE DE UNIDAD ACADEMICA',
-                'COORDINADOR ACADÉMICO', 'COORDINADOR ACADEMICO',
-            ];
-
-            if (in_array(trim($row->type), $allowedStaffRoles)) {
+            if (in_array($row->type, ['SECRETARIO ACADÉMICO', 'DOCENTE'])) {
                 $user = User::withTrashed()
                     ->where('person_id', $person->id)
                     ->first();
@@ -398,7 +389,7 @@ class ImportRepository
                 $rol = Rol::select()
                     ->where('name', $row->type)
                     ->first();
-                if ($rol && !$user->roles->contains($rol)) {
+                if (!$user->roles->contains($rol)) {
                     $user->roles()->attach($rol->id);
                 }
             }
@@ -826,7 +817,7 @@ class ImportRepository
         ]);
 
         $summary = [
-            'Total de unidades didácticas importadas' => $totalCourses,
+            'Total de cursos importados' => $totalCourses,
             'Total de secciones importadas' => $totalSections,
             'Total de turnos importados' => $totalShifts,
             'Total de clases importadas' => $totalClassrooms,

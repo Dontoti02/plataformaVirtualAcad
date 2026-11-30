@@ -2,8 +2,21 @@
 
 namespace Modules\Tenant\Modules\Export\Repositories;
 
+use Modules\Tenant\Modules\Classroom\Models\Classroom;
+use Modules\Tenant\Modules\Classroom\Models\Student;
+use Modules\Tenant\Modules\Management\Models\Cycle;
+use Modules\Tenant\Modules\Management\Models\StudyProgram;
+use Modules\Tenant\Modules\Classroom\Repositories\DpiReportRepository;
 use Modules\Tenant\Modules\Classroom\Repositories\NoteReportRepository;
+use Modules\Tenant\Modules\Classroom\Repositories\ReportCardRepository;
+use Modules\Tenant\Modules\Classroom\Repositories\SecretaryAttendanceRepository;
+use Modules\Tenant\Modules\Export\Templates\AttendanceSummaryTemplate;
+use Modules\Tenant\Modules\Export\Templates\CurriculumPlanTemplate;
+use Modules\Tenant\Modules\Export\Templates\CurriculumProgressTemplate;
+use Modules\Tenant\Modules\Export\Templates\DpiReportTemplate;
 use Modules\Tenant\Modules\Export\Templates\EvaluationRecordTemplate;
+use Modules\Tenant\Modules\Export\Templates\ReportCardTemplate;
+use Modules\Tenant\Modules\Export\Templates\StudentAttendanceTemplate;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\Request;
@@ -18,33 +31,31 @@ use Modules\Tenant\Modules\Export\Templates\ConsolidatedRegistrationTemplate;
 use Modules\Tenant\Modules\Export\Templates\ContentListTemplate;
 use Modules\Tenant\Modules\Export\Templates\FinalNotesTemplate;
 use Modules\Tenant\Modules\Export\Templates\HistoryTemplate;
+use Modules\Tenant\Modules\Export\Templates\MeritOrderTemplate;
 use Modules\Tenant\Modules\Export\Templates\PaymentConceptsTemplate;
 use Modules\Tenant\Modules\Export\Templates\RegistrationTemplate;
 use Modules\Tenant\Modules\Management\Repositories\HistoryRepository;
 use Modules\Tenant\Modules\Management\Repositories\RegistrationRepository;
+use Modules\Tenant\Modules\Management\Repositories\StudyProgramRepository;
+use Modules\Tenant\Modules\MeritOrder\Repositories\MeritOrderRepository;
 use Modules\Tenant\Modules\Schedule\Repositories\ScheduleRepository;
 use Modules\Tenant\Modules\SystemConfiguration\Helpers\SystemConfigurationHelper;
 use Modules\Tenant\Modules\Training\Repositories\TrainingAssistanceRepository;
 use Modules\Tenant\Modules\Training\Repositories\TrainingContentRepository;
 use Modules\Tenant\Modules\Training\Repositories\TrainingEvaluationRepository;
 use Modules\Tenant\Modules\Treasury\Models\PaymentConcept;
-use Modules\Tenant\Modules\FailedStudents\Repositories\FailedStudentsRepository;
-use Modules\Tenant\Modules\Export\Templates\FailedStudentsTemplate;
-use Modules\Tenant\Modules\Management\Models\Period;
-use Modules\Tenant\Modules\Management\Models\StudyProgram;
-use Modules\Tenant\Modules\Management\Models\Cycle;
 
 class ExportRepository
 {
     public static function execute(string $key, string $type, Request $request)
     {
         $institutionName = SystemConfigurationHelper::getInstitutionName();
-        $institutionName = strtoupper($institutionName);
+        $institutionName = mb_strtoupper((string) $institutionName, 'UTF-8');
 
         $institutionLogo = SystemConfigurationHelper::getInstitutionLogo();
 
         $applicationName = AdminSystemConfigurationHelper::getName();
-        $applicationName = strtoupper($applicationName);
+        $applicationName = mb_strtoupper((string) $applicationName, 'UTF-8');
 
         $date = Carbon::now();
         $date = $date->isoFormat('dddd, D [de] MMMM [del] YYYY');
@@ -92,6 +103,7 @@ class ExportRepository
                 break;
             case 'capacitation-content-list':
                 [$data, $template, $view] = self::exportCapacitationContentList($request, $info);
+                break;
             case 'payment-concepts':
                 [$data, $template, $view] = self::exportPaymentConcepts($request, $info);
                 break;
@@ -101,29 +113,44 @@ class ExportRepository
             case 'evaluation-record-wide':
                 [$data, $template, $view] = self::exportEvaluationRecordWide($request, $info);
                 break;
-            case 'failed-students':
-                [$data, $template, $view] = self::exportFailedStudents($request, $info);
+            case 'merit-order':
+                [$data, $template, $view] = self::exportMeritOrder($request, $info);
+                break;
+            case 'curriculum-plan':
+                [$data, $template, $view] = self::exportCurriculumPlan($request, $info);
+                break;
+            case 'curriculum-progress':
+                [$data, $template, $view] = self::exportCurriculumProgress($request, $info);
+                break;
+            case 'dpi-report':
+                [$data, $template, $view] = self::exportDpiReport($request, $info);
+                break;
+            case 'report-card':
+                [$data, $template, $view] = self::exportReportCard($request, $info);
+                break;
+            case 'student-attendance':
+                [$data, $template, $view] = self::exportStudentAttendance($request, $info);
+                break;
+            case 'attendance-summary':
+                [$data, $template, $view] = self::exportAttendanceSummary($request, $info);
                 break;
             default:
                 throw new Exception('Key no admitida');
         }
 
-        if (!function_exists('Modules\Tenant\Modules\Export\Repositories\ensureNotNull')) {
-            function ensureNotNull($value, $errorMessage)
-            {
-                if (!$value) {
-                    throw new Exception($errorMessage);
-                }
+        $ensureNotNull = function ($value, $errorMessage) {
+            if (!$value) {
+                throw new Exception($errorMessage);
             }
-        }
+        };
 
         switch ($type) {
             case 'xlsx':
-                ensureNotNull($template, 'Formato no disponible');
+                $ensureNotNull($template, 'Formato no disponible');
                 $result = Generate::generateXlsx($template, $data);
                 break;
             case 'pdf':
-                ensureNotNull($view, 'Formato no disponible');
+                $ensureNotNull($view, 'Formato no disponible');
                 $result = Generate::generatePdf($view, $data);
                 break;
             default:
@@ -181,33 +208,79 @@ class ExportRepository
     {
         [$result, $person, $period] = RegistrationRepository::list($request);
 
-        $title = 'LISTADO DE INSCRIPCIONES';
+        $title = 'BOLETA DE MATRÍCULA';
+
+        $person_id = $person->id;
+        $studentModel = Student::with(['studyProgram', 'cycle'])
+            ->where('period_id', $request->period_id)
+            ->where('person_id', $person_id)
+            ->first();
+
+        $studyProgram = $studentModel?->studyProgram?->name;
+        if (!$studyProgram && $result->isNotEmpty()) {
+            $studyProgram = Classroom::join('course', 'classroom.course_id', 'course.id')
+                ->join('study_program', 'course.study_program_id', 'study_program.id')
+                ->whereIn('classroom.id', $result->pluck('id'))
+                ->value('study_program.name');
+        }
+
+        if ($request->cycle_id) {
+            $cycle = \Modules\Tenant\Modules\Management\Models\Cycle::find($request->cycle_id)?->name;
+        } else {
+            $cyclesList = $result->pluck('cycle_name')->filter()->unique()->values();
+            if ($cyclesList->isNotEmpty()) {
+                $cycle = $cyclesList->implode(', ');
+            } else {
+                $cycle = $studentModel?->cycle?->name;
+            }
+        }
+
+        $studentStatus = $studentModel?->status ?? 'ACTIVO';
+        $registrationDate = $studentModel?->registration_date;
+
+        $periodName = $period->name;
+        $periodFormatted = str_replace(['-1', '-2'], [' I', ' II'], $periodName);
 
         $student = $person->document_number . ' - ' . $person->names;
-        $period = $period->name;
+
+        $shift = $result->first()?->shift ?? 'MAÑANA';
 
         $columns = [
             'id' => '#',
-            'course' => 'CURSO',
-            'teacher' => 'PROFESOR',
-            'shift' => 'TURNO',
+            'course' => 'UNIDAD DIDÁCTICA / ASIGNATURA',
+            'teacher' => 'DOCENTE',
+            'credits' => 'CRÉDITOS',
             'status' => 'ESTADO',
         ];
         $columnsAligned = [
             'id',
-            'shift',
+            'credits',
             'status',
         ];
-        $rows = $result->toArray();
+        $rows = $result->map(function ($item) {
+            $arr = $item->toArray();
+            $arr['teacher'] = $arr['teacher'] ?? '-';
+            $arr['credits'] = $arr['credits'] ?? '-';
+            $arr['status'] = $arr['status'] ?? 'ACTIVO';
+            return $arr;
+        })->toArray();
 
         $data = (object) [
             'institutionName' => $info->institutionName,
             'institutionLogo' => $info->institutionLogo,
             'applicationName' => $info->applicationName,
             'title' => $title,
+            'filename' => 'boleta_de_matricula_' . ($person->document_number ?? 'alumno'),
             'date' => $info->date,
             'student' => $student,
-            'period' => $period,
+            'person' => $person,
+            'studyProgram' => $studyProgram,
+            'cycle' => $cycle,
+            'shift' => $shift,
+            'period' => $periodName,
+            'periodFormatted' => $periodFormatted,
+            'studentStatus' => $studentStatus,
+            'registrationDate' => $registrationDate,
             'columns' => $columns,
             'columnsAligned' => $columnsAligned,
             'rows' => $rows,
@@ -223,18 +296,22 @@ class ExportRepository
     {
         [$result, $person] = HistoryRepository::list($request);
 
-        $title = 'HISTORIAL ACADÉMICO';
+        $title = 'RÉCORD ACADÉMICO';
 
-        $student = $person->document_number . ' - ' . $person->names;
+        $student = ($person->document_number ?? '-') . ' - ' . $person->names;
 
         $columns = [
-            'id' => '#',
-            'name' => 'CURSO',
-            'score' => 'NOTA',
+            'id'            => '#',
+            'cycle_name'    => 'CICLO',
+            'name'          => 'UNIDAD DIDÁCTICA',
+            'score_display' => 'NOTA',
+            'condition'     => 'CONDICIÓN',
         ];
         $columnsAligned = [
             'id',
-            'score',
+            'cycle_name',
+            'score_display',
+            'condition',
         ];
         $rows = $result->toArray();
 
@@ -242,12 +319,16 @@ class ExportRepository
             'institutionName' => $info->institutionName,
             'institutionLogo' => $info->institutionLogo,
             'applicationName' => $info->applicationName,
-            'title' => $title,
-            'date' => $info->date,
-            'student' => $student,
-            'columns' => $columns,
-            'columnsAligned' => $columnsAligned,
-            'rows' => $rows,
+            'title'           => $title,
+            'filename'        => 'record_academico_' . ($person->document_number ?? 'alumno'),
+            'date'            => $info->date,
+            'protectSheet'    => false,
+            'student'         => $student,
+            'studyProgram'    => $person->study_program_name ?? '-',
+            'summary'         => $person->record_summary ?? [],
+            'columns'         => $columns,
+            'columnsAligned'  => $columnsAligned,
+            'rows'            => $rows,
         ];
 
         $template = HistoryTemplate::class;
@@ -270,20 +351,20 @@ class ExportRepository
 
         $columns = ['hour' => 'Hora'] + $days;
 
-        function generarColorSuave()
+        $generarColorSuave = function ()
         {
             $r = mt_rand(160, 255);
             $g = mt_rand(160, 255);
             $b = mt_rand(160, 255);
 
             return sprintf('#%02x%02x%02x', $r, $g, $b);
-        }
+        };
 
         $daysMap = [];
         foreach ($result->list as $a) {
             $aName = $a['name'];
             $aDays = $a['days'];
-            $color = generarColorSuave();
+            $color = $generarColorSuave();
 
             foreach ($aDays as $b) {
                 $bDay = $b['day'];
@@ -353,38 +434,47 @@ class ExportRepository
     {
         [$result, $person] = RegistrationRepository::consolidated($request);
 
-        $title = 'CONSOLIDADO DE MATRÍCULAS';
+        $title = 'HISTORIAL DE MATRÍCULAS';
 
         $studentDocumentNumber = $person->document_number;
         $studentNames = $person->names;
 
         $columns = [
-            'id' => '#',
-            'period' => 'PERIODO',
-            'cycle' => 'CICLO',
-            'status' => 'ESTADO',
-            'total_courses' => 'CURSOS INSCRITOS',
+            'id'                => '#',
+            'period'            => 'PERIODO',
+            'study_program'     => 'PROGRAMA DE ESTUDIOS',
+            'cycle'             => 'CICLO',
+            'status'            => 'ESTADO',
+            'total_courses'     => 'CURSOS INSCRITOS',
             'registration_date' => 'FECHA DE REGISTRO',
         ];
         $columnsAligned = [
             'id',
+            'period',
+            'cycle',
             'status',
             'total_courses',
             'registration_date',
         ];
-        $rows = $result->toArray();
+        $rows = $result->map(function ($row) {
+            $arr = $row->toArray();
+            $arr['registration_date'] = $arr['registration_date_formatted'] ?? ($arr['registration_date'] ?? '-');
+            return $arr;
+        })->toArray();
 
         $data = (object) [
-            'institutionName' => $info->institutionName,
-            'institutionLogo' => $info->institutionLogo,
-            'applicationName' => $info->applicationName,
-            'title' => $title,
-            'date' => $info->date,
+            'institutionName'       => $info->institutionName,
+            'institutionLogo'       => $info->institutionLogo,
+            'applicationName'       => $info->applicationName,
+            'title'                 => $title,
+            'filename'              => 'historial_matriculas_' . ($person->document_number ?? 'alumno'),
+            'date'                  => $info->date,
+            'protectSheet'          => false,
             'studentDocumentNumber' => $studentDocumentNumber,
-            'studentNames' => $studentNames,
-            'columns' => $columns,
-            'columnsAligned' => $columnsAligned,
-            'rows' => $rows,
+            'studentNames'          => $studentNames,
+            'columns'               => $columns,
+            'columnsAligned'        => $columnsAligned,
+            'rows'                  => $rows,
         ];
 
         $template = ConsolidatedRegistrationTemplate::class;
@@ -395,7 +485,7 @@ class ExportRepository
 
     public static function exportAbsences(Request $request, object $info)
     {
-        [$result, $classroom, $date] = AssistanceRepository::absencesPerDay($request);
+        [$result, $classroom, $date, $sessionName] = AssistanceRepository::absencesPerDay($request);
 
         $title = 'ASISTENCIAS DEL ' . $date;
 
@@ -409,6 +499,10 @@ class ExportRepository
             'course' => $classroom->course->name,
             'period' => $classroom->period->name,
         ];
+        if (!empty($sessionName)) {
+            $classroomColumns['session'] = 'SESIÓN';
+            $classroomRows['session'] = $sessionName;
+        }
 
         $columns = [
             'id' => '#',
@@ -494,44 +588,113 @@ class ExportRepository
 
     public static function exportAttendanceConsolidated(Request $request, object $info)
     {
-        [$result, $classroom, $participants] = AssistanceRepository::consolidated($request);
+        [$result, $classroom, $participants, $meta] = AssistanceRepository::consolidated($request);
+
+        if ($result->isEmpty()) {
+            $message = !empty($meta['has_range'])
+                ? 'No existen registros de asistencia en el rango de fechas seleccionado.'
+                : 'No existen registros de asistencia para esta unidad didáctica.';
+            throw new Exception($message);
+        }
+
+        $startDate = $meta['start_date'] ?? null;
+        $endDate = $meta['end_date'] ?? null;
+
+        if ($startDate && $endDate) {
+            $dateRangeLabel = 'Del ' . Carbon::parse($startDate)->format('d/m/Y') . ' al ' . Carbon::parse($endDate)->format('d/m/Y');
+        } elseif ($startDate) {
+            $dateRangeLabel = 'Desde el ' . Carbon::parse($startDate)->format('d/m/Y');
+        } elseif ($endDate) {
+            $dateRangeLabel = 'Hasta el ' . Carbon::parse($endDate)->format('d/m/Y');
+        } elseif (!empty($meta['first_date']) && !empty($meta['last_date'])) {
+            $dateRangeLabel = 'Todas las sesiones (' . Carbon::parse($meta['first_date'])->format('d/m/Y') . ' al ' . Carbon::parse($meta['last_date'])->format('d/m/Y') . ')';
+        } else {
+            $dateRangeLabel = 'Todas las sesiones registradas';
+        }
+
+        $meta['date_range_label'] = $dateRangeLabel;
 
         $title = 'CONSOLIDADO DE ASISTENCIAS';
+        $heading = 'CONSOLIDADO DE ASISTENCIAS — UNIDAD ACADÉMICA';
 
         $classroomColumns = [
             'study_program' => 'PROGRAMA DE ESTUDIOS',
-            'course' => 'UNIDAD DIDÁCTICA',
-            'period' => 'PERIODO ACADÉMICO',
+            'course'        => 'UNIDAD DIDÁCTICA',
+            'period'        => 'PERIODO ACADÉMICO',
+            'cycle_section' => 'CICLO / SECCIÓN / TURNO',
+            'teacher'       => 'DOCENTE',
+            'date_range'    => 'RANGO DE FECHAS',
+            'dpi_rule'      => 'CRITERIO DPI',
         ];
         $classroomRows = [
-            'study_program' => $classroom->course->studyProgram->name,
-            'course' => $classroom->course->name,
-            'period' => $classroom->period->name,
+            'study_program' => $classroom->course?->studyProgram?->name ?? '-',
+            'course'        => $classroom->course?->name ?? '-',
+            'period'        => $classroom->period?->name ?? '-',
+            'cycle_section' => ($classroom->course?->cycle?->name ?? '-') . ' / ' . ($classroom->section?->name ?? '-') . ' / ' . ($classroom->shift?->name ?? '-'),
+            'teacher'       => $meta['teacher_name'] ?? '-',
+            'date_range'    => $dateRangeLabel,
+            'dpi_rule'      => 'Clases asignadas: ' . ($meta['dpi_base_sessions'] ?? 16)
+                . ' | Riesgo >= ' . ($meta['risk_threshold'] ?? 20) . '% (' . ($meta['risk_min_absences'] ?? 4) . '+ faltas)'
+                . ' | Desaprobado DPI >= ' . ($meta['dpi_threshold'] ?? 30) . '% (' . ($meta['dpi_min_absences'] ?? 5) . '+ faltas)',
         ];
 
         $columns = [
-            'id' => '#',
-            'person' => 'APELLIDOS Y NOMBRES',
-            'assistance' => 'ASISTENCIA',
+            'id'              => '#',
+            'document_number' => 'DNI',
+            'person'          => 'APELLIDOS Y NOMBRES',
+            'assistance'      => 'ASISTENCIA',
+        ];
+        $summaryColumns = [
+            'attended'           => 'P',
+            'late'               => 'T',
+            'absence'            => 'F',
+            'absence_percentage' => '% INASIST.',
+            'condition'          => 'CONDICIÓN',
         ];
         $columnsAligned = [
             'id',
+            'document_number',
             'assistance',
+            'attended',
+            'late',
+            'absence',
+            'absence_percentage',
+            'condition',
         ];
         $rows = $result->groupBy('date')->toArray();
         $participants = $participants->toArray();
+
+        $filenameParts = [
+            'consolidado_asistencia',
+            $classroom->course?->name ?? 'curso',
+        ];
+        if ($startDate) {
+            $filenameParts[] = $startDate;
+        }
+        if ($endDate) {
+            $filenameParts[] = $endDate;
+        }
 
         $data = (object) [
             'institutionName' => $info->institutionName,
             'institutionLogo' => $info->institutionLogo,
             'applicationName' => $info->applicationName,
-            'title' => $title,
-            'classroomColumns' => $classroomColumns,
-            'classroomRows' => $classroomRows,
-            'columns' => $columns,
-            'columnsAligned' => $columnsAligned,
-            'rows' => $rows,
-            'participants' => $participants,
+            'title'           => $title,
+            'heading'         => $heading,
+            'filename'        => implode('_', $filenameParts),
+            'date'            => $info->date,
+            'paper'           => 'a4',
+            'orientation'     => 'landscape',
+            'protectSheet'    => false,
+            'hasDpiSummary'   => true,
+            'classroomColumns'=> $classroomColumns,
+            'classroomRows'   => $classroomRows,
+            'columns'         => $columns,
+            'summaryColumns'  => $summaryColumns,
+            'columnsAligned'  => $columnsAligned,
+            'rows'            => $rows,
+            'participants'    => $participants,
+            'summary'         => $meta,
         ];
 
         $template = AttendanceConsolidatedTemplate::class;
@@ -817,117 +980,425 @@ class ExportRepository
         return [$data, $template, $view];
     }
 
-    public static function exportFailedStudents(Request $request, object $info)
+    /** Cuadro de Orden de Mérito por semestre, programa de estudios y ciclo académico. */
+    public static function exportMeritOrder(Request $request, object $info)
     {
-        $result = FailedStudentsRepository::list($request);
+        $export = MeritOrderRepository::exportData($request);
 
-        $periodName = 'Periodo actual';
-        if ($request->filled('period_id')) {
-            $period = Period::find($request->period_id);
-            if ($period) {
-                $periodName = $period->name;
-            }
-        }
+        $periodName = $export['period']->name;
+        $allPrograms = !empty($export['all_programs']);
+        $programName = $export['study_program']?->name ?? 'Todos los programas de estudios';
+        $cycleLabel = $export['cycle_label'];
 
-        $programName = 'TODOS';
-        if ($request->filled('study_program_id')) {
-            $program = StudyProgram::find($request->study_program_id);
-            if ($program) {
-                $programName = $program->name;
-            }
-        } else {
-            $assignedIds = \Modules\Tenant\Modules\Management\Helpers\StudyProgramHelper::assignedStudyProgramIds();
-            if ($assignedIds !== null) {
-                $assignedNames = StudyProgram::whereIn('id', $assignedIds)
-                    ->orderBy('name', 'asc')
-                    ->pluck('name')
-                    ->all();
-                $programName = !empty($assignedNames) ? implode(', ', $assignedNames) : 'NINGUNO';
-            }
-        }
+        $filename = implode('_', array_filter([
+            'orden_de_merito',
+            $periodName,
+            $export['cycle'] ? ('ciclo_' . $export['cycle']->name) : 'todos_los_ciclos',
+            $allPrograms ? 'todos_los_programas' : $programName,
+        ]));
 
-        $cycleName = 'TODOS';
-        if ($request->filled('cycle_id')) {
-            $cycle = Cycle::find($request->cycle_id);
-            if ($cycle) {
-                $cycleName = $cycle->name;
-            }
-        }
-
-        $classroomName = 'TODAS';
-        if ($request->filled('classroom_id')) {
-            $classroomRow = \Illuminate\Support\Facades\DB::table('classroom')
-                ->join('course', 'classroom.course_id', '=', 'course.id')
-                ->leftJoin('section', 'classroom.section_id', '=', 'section.id')
-                ->leftJoin('shift', 'classroom.shift_id', '=', 'shift.id')
-                ->where('classroom.id', $request->classroom_id)
-                ->select('course.name as course_name', 'section.name as section_name', 'shift.name as shift_name')
-                ->first();
-            if ($classroomRow) {
-                $extra = array_filter([
-                    $classroomRow->section_name ? "Sec. {$classroomRow->section_name}" : null,
-                    $classroomRow->shift_name,
-                ]);
-                $classroomName = $classroomRow->course_name . ($extra ? ' (' . implode(' / ', $extra) . ')' : '');
-            }
-        }
-
-        $title = 'REPORTE DE ESTUDIANTES QUE NO APROBARON LA UNIDAD DIDÁCTICA';
+        $metaRows = [
+            ['label' => 'SEMESTRE / PERIODO', 'value' => $periodName],
+            ['label' => 'PROGRAMA DE ESTUDIOS', 'value' => $programName],
+            ['label' => 'CICLO ACADÉMICO', 'value' => $cycleLabel],
+            ['label' => 'ALCANCE / SEGMENTO', 'value' => $export['segment_label'] . ' (' . count($export['rows']) . ' de ' . $export['total_ranked'] . ' estudiantes)'],
+            ['label' => '1° PUESTO', 'value' => $export['first_place_text'], 'highlight' => true],
+            ['label' => 'FECHA DE EMISIÓN', 'value' => $info->date],
+        ];
 
         $columns = [
-            'index' => 'N°',
-            'document_number' => 'D.N.I.',
-            'student_name' => 'APELLIDOS Y NOMBRES',
-            'study_program_name' => 'PROGRAMA DE ESTUDIOS',
-            'cycle_name' => 'CICLO',
-            'section_shift' => 'SEC. / TURNO',
-            'course_name' => 'UNIDAD DIDÁCTICA',
-            'teacher_name' => 'DOCENTE A CARGO',
-            'score' => 'NOTA',
-            'status' => 'CONDICIÓN',
+            'order'           => 'PUESTO',
+            'document_number' => 'DNI',
+            'names'           => 'APELLIDOS Y NOMBRES',
         ];
-
+        if ($allPrograms) {
+            $columns['study_program'] = 'PROGRAMA DE ESTUDIOS';
+        }
+        $columns += [
+            'cycle_name'       => 'CICLO',
+            'courses_count'    => 'U. DID.',
+            'semester_average' => 'PROMEDIO',
+            'merit_label'      => 'MÉRITO',
+        ];
         $columnsAligned = [
-            'index',
+            'order',
             'document_number',
             'cycle_name',
-            'section_shift',
-            'score',
-            'status',
+            'courses_count',
+            'semester_average',
+            'merit_label',
         ];
-
-        $filters = [
-            'Periodo' => $periodName,
-            'Programa de Estudios' => $programName,
-            'Ciclo' => $cycleName,
-            'Unidad Didáctica' => $classroomName,
-        ];
-        if ($request->filled('search')) {
-            $filters['Búsqueda'] = trim($request->search);
-        }
-
-        $filename = 'reporte_estudiantes_desaprobados_' . Generate::sanitizeFilename($periodName) . '_' . date('Ymd_His');
 
         $data = (object) [
             'institutionName' => $info->institutionName,
             'institutionLogo' => $info->institutionLogo,
             'applicationName' => $info->applicationName,
-            'title' => $title,
-            'sheetTitle' => 'Estudiantes Desaprobados',
-            'date' => $info->date,
-            'filters' => $filters,
-            'summary' => $result['summary'],
-            'columns' => $columns,
-            'columnsAligned' => $columnsAligned,
-            'rows' => $result['students']->values()->all(),
-            'filename' => $filename,
-            'orientation' => 'landscape',
-            'paper' => 'a4',
+            'title'           => 'ORDEN DE MÉRITO',
+            'heading'         => 'CUADRO DE ORDEN DE MÉRITO',
+            'filename'        => $filename,
+            'date'            => $info->date,
+            'protectSheet'    => false,
+            'allPrograms'     => $allPrograms,
+            'metaRows'        => $metaRows,
+            'firstPlaceText'  => $export['first_place_text'],
+            'columns'         => $columns,
+            'columnsAligned'  => $columnsAligned,
+            'rows'            => $export['rows'],
         ];
 
-        $template = FailedStudentsTemplate::class;
-        $view = 'exports.failed-students';
+        return [$data, MeritOrderTemplate::class, 'exports/merit-order'];
+    }
 
-        return [$data, $template, $view];
+    public static function exportCurriculumPlan(Request $request, object $info)
+    {
+        $cycles = StudyProgramRepository::list($request);
+        $studyProgram = $request->filled('study_program_id')
+            ? StudyProgram::find((int) $request->input('study_program_id'))?->name
+            : '-';
+
+        $data = (object) [
+            'institutionName' => $info->institutionName,
+            'institutionLogo' => $info->institutionLogo,
+            'applicationName' => $info->applicationName,
+            'title'           => 'PLAN DE ESTUDIOS',
+            'filename'        => 'plan_de_estudios_' . ($studyProgram ?: 'programa'),
+            'date'            => $info->date,
+            'protectSheet'    => false,
+            'studyProgram'    => $studyProgram ?: '-',
+            'cycles'          => $cycles->toArray(),
+        ];
+
+        return [$data, CurriculumPlanTemplate::class, 'exports/curriculum-plan'];
+    }
+
+    public static function exportCurriculumProgress(Request $request, object $info)
+    {
+        $progress = StudyProgramRepository::progress($request);
+        $person = $progress['person'];
+        $summary = $progress['summary'];
+
+        $metaRows = [
+            ['label' => 'ESTUDIANTE', 'value' => ($person['document_number'] ?: '-') . ' - ' . $person['names'], 'bold' => true],
+            ['label' => 'PROGRAMA DE ESTUDIOS', 'value' => $progress['study_program']['name'] ?? '-'],
+            ['label' => 'CICLO ACTUAL', 'value' => $progress['current_cycle'] ?? '-'],
+            [
+                'label' => 'AVANCE CURRICULAR',
+                'value' => sprintf(
+                    '%d / %d unidades didácticas aprobadas (%s%%) | Desaprobadas: %d | En curso: %d | Pendientes: %d | PPA: %s',
+                    $summary['approved_courses'],
+                    $summary['total_courses'],
+                    number_format((float) $summary['progress_percentage'], 1, '.', ''),
+                    $summary['failed_courses'],
+                    $summary['in_progress_courses'],
+                    $summary['pending_courses'],
+                    number_format((float) $summary['accumulated_average'], 2, '.', '')
+                ),
+                'bold' => true,
+            ],
+            ['label' => 'FECHA DE EMISIÓN', 'value' => $info->date],
+        ];
+
+        $columns = [
+            'number'        => '#',
+            'name'          => 'UNIDAD DIDÁCTICA',
+            'period'        => 'PERIODO',
+            'score_display' => 'NOTA',
+            'status'        => 'ESTADO',
+        ];
+        $columnsAligned = ['number', 'period', 'score_display', 'status'];
+
+        $data = (object) [
+            'institutionName' => $info->institutionName,
+            'institutionLogo' => $info->institutionLogo,
+            'applicationName' => $info->applicationName,
+            'title'           => 'AVANCE CURRICULAR',
+            'heading'         => 'AVANCE CURRICULAR DEL ESTUDIANTE',
+            'filename'        => 'avance_curricular_' . ($person['document_number'] ?: 'estudiante'),
+            'date'            => $info->date,
+            'protectSheet'    => false,
+            'metaRows'        => $metaRows,
+            'summary'         => $summary,
+            'columns'         => $columns,
+            'columnsAligned'  => $columnsAligned,
+            'cycles'          => $progress['cycles'],
+        ];
+
+        return [$data, CurriculumProgressTemplate::class, 'exports/curriculum-progress'];
+    }
+
+    public static function exportDpiReport(Request $request, object $info)
+    {
+        $export = DpiReportRepository::exportData($request);
+        $periodName = $export['period']['name'];
+
+        $dateRange = 'Todas las sesiones registradas';
+        if ($export['start_date'] && $export['end_date']) {
+            $dateRange = 'Del ' . Carbon::parse($export['start_date'])->format('d/m/Y') . ' al ' . Carbon::parse($export['end_date'])->format('d/m/Y');
+        } elseif ($export['start_date']) {
+            $dateRange = 'Desde el ' . Carbon::parse($export['start_date'])->format('d/m/Y');
+        } elseif ($export['end_date']) {
+            $dateRange = 'Hasta el ' . Carbon::parse($export['end_date'])->format('d/m/Y');
+        }
+
+        $metaRows = [
+            ['label' => 'PERIODO ACADÉMICO', 'value' => $periodName],
+            ['label' => 'PROGRAMA DE ESTUDIOS', 'value' => $export['study_program_name']],
+            ['label' => 'CICLO / TURNO', 'value' => $export['cycle_label'] . ' · ' . $export['shift_label']],
+            ['label' => 'CONDICIÓN FILTRADA', 'value' => $export['condition_label']],
+            ['label' => 'RANGO DE FECHAS', 'value' => $dateRange],
+            ['label' => 'FECHA DE EMISIÓN', 'value' => $info->date],
+        ];
+
+        $columns = [
+            'number'             => '#',
+            'document_number'    => 'DNI',
+            'student_names'      => 'APELLIDOS Y NOMBRES',
+            'study_program'      => 'PROGRAMA DE ESTUDIOS',
+            'course'             => 'UNIDAD DIDÁCTICA',
+            'cycle_section'      => 'CICLO / TURNO / SEC.',
+            'teacher_name'       => 'DOCENTE',
+            'attended'           => 'P',
+            'late'               => 'T',
+            'absence'            => 'F',
+            'total_classes'      => 'CLASES BASE',
+            'absence_percentage' => '% INASIST.',
+            'condition'          => 'CONDICIÓN',
+        ];
+        $columnsAligned = [
+            'number',
+            'document_number',
+            'attended',
+            'late',
+            'absence',
+            'total_classes',
+            'absence_percentage',
+            'condition',
+        ];
+
+        $data = (object) [
+            'institutionName' => $info->institutionName,
+            'institutionLogo' => $info->institutionLogo,
+            'applicationName' => $info->applicationName,
+            'title'           => 'DESAPROBADOS DPI',
+            'heading'         => 'REPORTE DE ESTUDIANTES DESAPROBADOS POR INASISTENCIA (DPI)',
+            'filename'        => 'reporte_desaprobados_dpi_' . $periodName,
+            'date'            => $info->date,
+            'paper'           => 'a4',
+            'orientation'     => 'landscape',
+            'protectSheet'    => false,
+            'metaRows'        => $metaRows,
+            'summary'         => $export['summary'],
+            'columns'         => $columns,
+            'columnsAligned'  => $columnsAligned,
+            'rows'            => $export['rows'],
+        ];
+
+        return [$data, DpiReportTemplate::class, 'exports/dpi-report'];
+    }
+
+    public static function exportReportCard(Request $request, object $info)
+    {
+        $card = ReportCardRepository::get($request);
+        $person = (object) $card['person'];
+        $period = $card['period'];
+        $enrollment = $card['enrollment'];
+        $summary = $card['summary'];
+
+        $metaRows = [
+            ['label' => 'ESTUDIANTE', 'value' => $person->document_number . ' - ' . $person->names, 'bold' => true],
+            ['label' => 'PROGRAMA DE ESTUDIOS', 'value' => $enrollment['study_program']],
+            ['label' => 'PERIODO ACADÉMICO', 'value' => $period['formatted'] ?? $period['name']],
+            ['label' => 'SEMESTRE / CICLO', 'value' => ($enrollment['cycle'] ?? '-') . ' · Turno: ' . ($enrollment['shift'] ?? '-') . ' · Estado: ' . ($enrollment['status'] ?? 'ACTIVO')],
+            ['label' => 'FECHA DE EMISIÓN', 'value' => $info->date],
+        ];
+
+        $columns = [
+            'number'        => '#',
+            'course'        => 'UNIDAD DIDÁCTICA',
+            'cycle'         => 'CICLO',
+            'teacher'       => 'DOCENTE',
+            'score_display' => 'NOTA',
+            'condition'     => 'CONDICIÓN',
+        ];
+        $columnsAligned = ['number', 'cycle', 'score_display', 'condition'];
+
+        $rows = array_values(array_map(function ($item, $idx) {
+            return [
+                'number'        => $idx + 1,
+                'course'        => $item['course'],
+                'cycle'         => $item['cycle'],
+                'teacher'       => $item['teacher'],
+                'score_display' => $item['score_display'],
+                'condition'     => $item['condition'],
+            ];
+        }, $card['courses'], array_keys($card['courses'])));
+
+        $ppsText = $summary['semester_average'] !== null
+            ? number_format((float) $summary['semester_average'], 2, '.', '')
+            : '-';
+
+        $summaryLine = sprintf(
+            'RESUMEN: Unidades Didácticas: %d | Aprobadas: %d | Desaprobadas: %d | Promedio Ponderado Semestral (PPS): %s',
+            $summary['total_courses'],
+            $summary['approved_count'],
+            $summary['failed_count'],
+            $ppsText
+        );
+
+        $data = (object) [
+            'institutionName' => $info->institutionName,
+            'institutionLogo' => $info->institutionLogo,
+            'applicationName' => $info->applicationName,
+            'title'           => 'BOLETA DE NOTAS',
+            'heading'         => 'BOLETA DE NOTAS DEL ESTUDIANTE',
+            'filename'        => 'boleta_de_notas_' . ($person->document_number ?: 'alumno') . '_' . $period['name'],
+            'date'            => $info->date,
+            'protectSheet'    => false,
+            'person'          => $person,
+            'period'          => $period,
+            'enrollment'      => $enrollment,
+            'summary'         => $summary,
+            'courses'         => $card['courses'],
+            'metaRows'        => $metaRows,
+            'columns'         => $columns,
+            'columnsAligned'  => $columnsAligned,
+            'rows'            => $rows,
+            'summaryLine'     => $summaryLine,
+        ];
+
+        return [$data, ReportCardTemplate::class, 'exports/report-card'];
+    }
+
+    public static function exportStudentAttendance(Request $request, object $info)
+    {
+        $report = SecretaryAttendanceRepository::studentAttendance($request);
+        $person = $report['person'];
+        $summary = $report['summary'];
+
+        $metaRows = [
+            ['label' => 'ESTUDIANTE', 'value' => $person['document_number'] . ' - ' . $person['names']],
+            ['label' => 'PERIODO ACADÉMICO', 'value' => $report['period'] ? $report['period']['name'] : 'Todos los periodos'],
+            [
+                'label' => 'RESUMEN GLOBAL',
+                'value' => sprintf(
+                    'Cursos: %d (con asistencia: %d) | Presentes (P): %d | Tardanzas (T): %d | Faltas (F): %d | Cursos DPI: %d',
+                    $summary['total_courses'],
+                    $summary['courses_with_attendance'],
+                    $summary['attended'],
+                    $summary['late'],
+                    $summary['absence'],
+                    $summary['dpi_courses']
+                ),
+            ],
+            ['label' => 'FECHA DE EMISIÓN', 'value' => $info->date],
+        ];
+
+        $columns = [
+            'number'             => '#',
+            'period_name'        => 'PERIODO',
+            'study_program'      => 'PROGRAMA DE ESTUDIOS',
+            'course'             => 'UNIDAD DIDÁCTICA',
+            'cycle_section'      => 'CICLO / TURNO / SEC.',
+            'teacher_name'       => 'DOCENTE',
+            'attended'           => 'P',
+            'late'               => 'T',
+            'absence'            => 'F',
+            'absence_percentage' => '% INASIST.',
+            'condition'          => 'CONDICIÓN',
+        ];
+        $columnsAligned = ['number', 'period_name', 'attended', 'late', 'absence', 'absence_percentage', 'condition'];
+
+        $rows = array_values(array_map(function ($item, $idx) {
+            return [
+                'number'             => $idx + 1,
+                'period_name'        => $item['period_name'],
+                'study_program'      => $item['study_program'],
+                'course'             => $item['course'],
+                'cycle_section'      => 'Ciclo ' . $item['cycle'] . ' · ' . $item['shift'] . ' · Sec. ' . $item['section'],
+                'teacher_name'       => $item['teacher_name'],
+                'attended'           => $item['attended'],
+                'late'               => $item['late'],
+                'absence'            => $item['absence'],
+                'absence_percentage' => $item['total_marked'] > 0 ? number_format((float) $item['absence_percentage'], 1) . '%' : '-',
+                'condition'          => $item['condition'],
+            ];
+        }, $report['courses'], array_keys($report['courses'])));
+
+        $data = (object) [
+            'institutionName' => $info->institutionName,
+            'institutionLogo' => $info->institutionLogo,
+            'applicationName' => $info->applicationName,
+            'title'           => 'ASISTENCIA ESTUDIANTE',
+            'heading'         => 'REPORTE DE ASISTENCIA INDIVIDUAL DEL ESTUDIANTE',
+            'filename'        => 'asistencia_estudiante_' . ($person['document_number'] ?: 'alumno'),
+            'date'            => $info->date,
+            'paper'           => 'a4',
+            'orientation'     => 'landscape',
+            'protectSheet'    => false,
+            'metaRows'        => $metaRows,
+            'columns'         => $columns,
+            'columnsAligned'  => $columnsAligned,
+            'rows'            => $rows,
+        ];
+
+        return [$data, StudentAttendanceTemplate::class, 'exports/student-attendance'];
+    }
+
+    public static function exportAttendanceSummary(Request $request, object $info)
+    {
+        $export = SecretaryAttendanceRepository::exportSummaryData($request);
+        $periodName = $export['period']['name'];
+
+        $metaRows = [
+            ['label' => 'PERIODO ACADÉMICO', 'value' => $periodName],
+            ['label' => 'PROGRAMA DE ESTUDIOS', 'value' => $export['study_program_name']],
+            ['label' => 'CICLO / TURNO', 'value' => $export['cycle_label'] . ' · ' . $export['shift_label']],
+            [
+                'label' => 'RESUMEN GENERAL',
+                'value' => sprintf(
+                    'Aulas mostradas: %d | Sesiones: %d | DPI: %d | En riesgo: %d',
+                    count($export['rows']),
+                    $export['summary']['sessions_count'] ?? 0,
+                    $export['summary']['dpi_alerts'] ?? 0,
+                    $export['summary']['risk_alerts'] ?? 0
+                ),
+            ],
+            ['label' => 'FECHA DE EMISIÓN', 'value' => $info->date],
+        ];
+
+        $columns = [
+            'number'         => '#',
+            'study_program'  => 'PROGRAMA DE ESTUDIOS',
+            'course'         => 'UNIDAD DIDÁCTICA',
+            'cycle_section'  => 'CICLO / TURNO / SEC.',
+            'teacher_name'   => 'DOCENTE',
+            'students_count' => 'ALUMNOS',
+            'sessions_count' => 'SES.',
+            'attended_count' => 'P',
+            'late_count'     => 'T',
+            'absence_count'  => 'F',
+            'risk_count'     => 'RIESGO',
+            'dpi_count'      => 'DPI',
+        ];
+        $columnsAligned = ['number', 'students_count', 'sessions_count', 'attended_count', 'late_count', 'absence_count', 'risk_count', 'dpi_count'];
+
+        $data = (object) [
+            'institutionName' => $info->institutionName,
+            'institutionLogo' => $info->institutionLogo,
+            'applicationName' => $info->applicationName,
+            'title'           => 'RESUMEN ASISTENCIAS',
+            'heading'         => 'REPORTE GENERAL DE ASISTENCIA DE ESTUDIANTES',
+            'filename'        => 'resumen_asistencia_estudiantes_' . $periodName,
+            'date'            => $info->date,
+            'paper'           => 'a4',
+            'orientation'     => 'landscape',
+            'protectSheet'    => false,
+            'metaRows'        => $metaRows,
+            'columns'         => $columns,
+            'columnsAligned'  => $columnsAligned,
+            'rows'            => $export['rows'],
+        ];
+
+        return [$data, AttendanceSummaryTemplate::class, 'exports/attendance-summary'];
     }
 }

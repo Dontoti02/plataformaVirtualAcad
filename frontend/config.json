@@ -1,8 +1,8 @@
 {
-  "apiUrl": "https://api.plataforma.iestpillimo.edu.pe/api",
-  "institutionId": "30",
-  "institutionName": "IESTP ILLIMO",
-  "appTitle": "IESTP ILLIMO",
+  "apiUrl": "https://api.eva.iestpela.edu.pe/api",
+  "institutionId": "22",
+  "institutionName": "IESTP ENRIQUE LOPEZ ALBUJAR",
+  "appTitle": "IESTP ENRIQUE LOPEZ ALBUJAR",
   "appDescription": "Plataforma académica",
   "tenantSubdomain": null,
   "features": {}

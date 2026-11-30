@@ -4,20 +4,16 @@ namespace Modules\Tenant\Modules\Classroom\Repositories;
 
 use Exception;
 use Illuminate\Http\Request;
-use Modules\Shared\Helpers\SessionManager;
-use Modules\Tenant\Modules\Classroom\Helpers\ClassroomHelper;
 use Modules\Tenant\Modules\Classroom\Helpers\EvaluationGroupHelper;
 use Modules\Tenant\Modules\Classroom\Models\Classroom;
 use Modules\Tenant\Modules\Classroom\Models\EvaluationGroup;
 use Modules\Tenant\Modules\Management\Helpers\PeriodHelper;
-use Modules\Tenant\Modules\User\Models\User;
+use Modules\Tenant\Modules\User\Helpers\RolHelper;
 
 class EvaluationGroupRepository
 {
     public static function list(int $classroom_id)
     {
-        \Modules\Tenant\Modules\Management\Helpers\StudyProgramHelper::validateClassroomAccess($classroom_id);
-
         $classroom = Classroom::byKey('id', $classroom_id);
 
         $evaluation_groups = $classroom->evaluationGroups()
@@ -29,13 +25,10 @@ class EvaluationGroupRepository
 
     public static function set(Request $request)
     {
-        $session = SessionManager::get();
-
-        $user = User::find($session->id);
+        RolHelper::validateAdminAccess();
 
         EvaluationGroupHelper::validateRequest($request);
         EvaluationGroupHelper::validateWeight($request);
-        ClassroomHelper::validateTeacherAccess($user->person_id, $request->classroom_id);
         PeriodHelper::validateByClassroom($request->classroom_id);
 
         if ($request->filled('delete')) {

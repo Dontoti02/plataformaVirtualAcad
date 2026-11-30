@@ -14,6 +14,8 @@ class Assistance extends Model
     protected $fillable = [
         'person_id',
         'classroom_id',
+        'content_group_id',
+        'session_name',
         'status',
         'date',
         'reason',
@@ -27,6 +29,11 @@ class Assistance extends Model
     public function classroom(): BelongsTo
     {
         return $this->belongsTo(Classroom::class);
+    }
+
+    public function contentGroup(): BelongsTo
+    {
+        return $this->belongsTo(ContentGroup::class);
     }
 
     public function scopeByKey($query, $key, $value)

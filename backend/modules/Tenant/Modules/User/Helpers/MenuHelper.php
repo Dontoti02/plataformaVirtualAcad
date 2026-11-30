@@ -14,12 +14,7 @@ class MenuHelper
   public static function listByUser($user, $period)
   {
 
-    $is_admin = in_array($user->rol_id, [
-      RolTenant::ADMINISTRADOR,
-      RolTenant::DIRECTOR_GENERAL,
-      RolTenant::JEFE_UNIDAD_ACADEMICA,
-      RolTenant::COORDINADOR_ACADEMICO,
-    ]);
+    $is_admin = $user->rol_id === RolTenant::ADMINISTRADOR;
     $excluded_options = !$period && $is_admin ? ['UsersList', 'AcademicPeriods', 'ListOfMerit'] : [];
     // Menú de cada módulo contratable: se oculta si el módulo no está vigente,
     // la misma regla que aplican sus rutas. Antes salía de la BD central, que en

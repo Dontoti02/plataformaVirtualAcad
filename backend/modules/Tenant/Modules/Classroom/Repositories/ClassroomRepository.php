@@ -9,7 +9,6 @@ use Modules\Tenant\Modules\Classroom\Helpers\ClassroomHelper;
 use Modules\Tenant\Modules\Classroom\Models\Classroom;
 use Modules\Tenant\Modules\Classroom\Models\Participant;
 use Modules\Tenant\Modules\Management\Helpers\PeriodHelper;
-use Modules\Tenant\Modules\Management\Helpers\StudyProgramHelper;
 use Modules\Tenant\Modules\Management\Models\Period;
 use Modules\Tenant\Modules\User\Enums\RolTenant;
 use Modules\Tenant\Modules\User\Models\User;
@@ -34,7 +33,7 @@ class ClassroomRepository
         $search = trim((string) $request->input('search'));
         $periodId = $request->input('period_id');
 
-        $query = Classroom::select([
+        $select = [
             'classroom.id',
             'classroom.period_id',
             'period.name as period',
@@ -42,9 +41,17 @@ class ClassroomRepository
             'cycle.name as cycle',
             'shift.name as shift',
             'section.name as section',
-        ])
+        ];
+
+        if ($isTeacher) {
+            $select[] = 'study_program.id as study_program_id';
+            $select[] = 'study_program.name as study_program';
+        }
+
+        return Classroom::select($select)
             ->join('period', 'classroom.period_id', 'period.id')
             ->join('course', 'classroom.course_id', 'course.id')
+            ->when($isTeacher, fn ($query) => $query->leftJoin('study_program', 'course.study_program_id', 'study_program.id'))
             ->join('cycle', 'course.cycle_id', 'cycle.id')
             ->join('shift', 'classroom.shift_id', 'shift.id')
             ->join('section', 'classroom.section_id', 'section.id')
@@ -62,12 +69,10 @@ class ClassroomRepository
             ->when($search !== '', fn ($query) => $query->where(fn ($sub) => $sub
                 ->orWhere('course.name', 'like', "%$search%")
                 ->orWhere('period.name', 'like', "%$search%")
-                ->orWhere('section.name', 'like', "%$search%")));
-
-        StudyProgramHelper::scopeQueryByStudyProgram($query, 'course.study_program_id', $user);
-
-        return $query
+                ->orWhere('section.name', 'like', "%$search%")
+                ->when($isTeacher, fn ($q) => $q->orWhere('study_program.name', 'like', "%$search%"))))
             ->orderBy('period.name', 'desc')
+            ->when($isTeacher, fn ($query) => $query->orderBy('study_program.name', 'asc'))
             ->orderBy('cycle.name', 'asc')
             ->orderBy('course.name', 'asc')
             ->get();
@@ -78,6 +83,7 @@ class ClassroomRepository
         $session = SessionManager::get();
 
         $user = User::find($session->id);
+        $isTeacher = $user->rol_id === RolTenant::TEACHER;
 
         $periods = Period::select('id', 'name')
             ->when($request->filled("period_id"), function ($query) use ($request) {
@@ -92,7 +98,11 @@ class ClassroomRepository
         $result = [];
         foreach ($periods as $period) {
 
-            $classroomsQuery = $period->classrooms()->selectRaw("
+            $teacherExtraSelect = $isTeacher
+                ? ",study_program.id as study_program_id, study_program.name as study_program, section.name as section, shift.name as shift"
+                : "";
+
+            $classrooms = $period->classrooms()->selectRaw("
                 classroom.id,
                 course.name as course,
                 person.names as teacher,
@@ -101,10 +111,15 @@ class ClassroomRepository
                     SELECT COUNT(*) FROM participant WHERE classroom_id = classroom.id
                 ) as students,
                 classroom.avatar as image
-                " . ($user->rol_id === RolTenant::STUDENT ? ",participant.is_favorite" : "") . "
+                " . ($user->rol_id === RolTenant::STUDENT ? ",participant.is_favorite" : "") . $teacherExtraSelect . "
             ")
                 ->join('course', 'classroom.course_id', '=', 'course.id')
                 ->join('cycle', 'course.cycle_id', '=', 'cycle.id')
+                ->when($isTeacher, function ($query) {
+                    $query->leftJoin('study_program', 'course.study_program_id', '=', 'study_program.id')
+                        ->leftJoin('section', 'classroom.section_id', '=', 'section.id')
+                        ->leftJoin('shift', 'classroom.shift_id', '=', 'shift.id');
+                })
                 ->when($user->rol_id === RolTenant::STUDENT, function ($query) {
                     $query->join('participant', 'classroom.id', '=', 'participant.classroom_id');
                 })
@@ -113,17 +128,19 @@ class ClassroomRepository
                 ->when($user->rol_id === RolTenant::STUDENT, function ($query) use ($user) {
                     $query->where('participant.person_id', $user->person_id);
                 })
-                ->when($user->rol_id === RolTenant::TEACHER, function ($query) use ($user) {
+                ->when($isTeacher, function ($query) use ($user) {
                     $query->where('teacher.person_id', $user->person_id);
                 })
                 ->when($user->rol_id === RolTenant::STUDENT, function ($query) {
                     $query->orderBy('participant.is_favorite', 'desc');
-                });
-
-            StudyProgramHelper::scopeQueryByStudyProgram($classroomsQuery, 'course.study_program_id', $user);
-
-            $classrooms = $classroomsQuery
-                ->orderBy('course.name', 'asc')
+                })
+                ->when($isTeacher, function ($query) {
+                    $query->orderBy('study_program.name', 'asc')
+                        ->orderBy('course.name', 'asc')
+                        ->orderBy('section.name', 'asc');
+                }, function ($query) {
+                    $query->orderBy('course.name', 'asc');
+                })
                 ->get();
 
             $result[] = [
@@ -137,7 +154,13 @@ class ClassroomRepository
 
     public static function get(int $id)
     {
-        StudyProgramHelper::validateClassroomAccess($id);
+        $session = SessionManager::get();
+        $user = $session ? User::find($session->id) : null;
+        $isTeacher = $user && $user->rol_id === RolTenant::TEACHER;
+
+        $teacherExtraSelect = $isTeacher
+            ? ",study_program.id as study_program_id, study_program.name as study_program, section.name as section, shift.name as shift, period.name as period"
+            : "";
 
         $classroom = Classroom::selectRaw("
             classroom.id,
@@ -148,9 +171,16 @@ class ClassroomRepository
                 SELECT COUNT(*) FROM participant WHERE classroom_id = classroom.id
             ) as students,
             classroom.avatar as image
+            " . $teacherExtraSelect . "
         ")
             ->join('course', 'classroom.course_id', 'course.id')
             ->join('cycle', 'course.cycle_id', 'cycle.id')
+            ->when($isTeacher, function ($query) {
+                $query->leftJoin('study_program', 'course.study_program_id', 'study_program.id')
+                    ->leftJoin('section', 'classroom.section_id', 'section.id')
+                    ->leftJoin('shift', 'classroom.shift_id', 'shift.id')
+                    ->leftJoin('period', 'classroom.period_id', 'period.id');
+            })
             ->leftJoin('teacher', 'classroom.id', 'teacher.classroom_id')
             ->leftJoin('person', 'teacher.person_id', 'person.id')
             ->where('classroom.id', $id)

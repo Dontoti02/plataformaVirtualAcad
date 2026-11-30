@@ -12,7 +12,5 @@ class RolTenant
     const TRAINING_TEACHER  = 6;
     const TRAINING_STUDENT  = 7;
     const COMPANY = 8;
-    const DIRECTOR_GENERAL = 9;
-    const JEFE_UNIDAD_ACADEMICA = 10;
-    const COORDINADOR_ACADEMICO = 11;
+    const QUALITY_HEAD = 9;
 }

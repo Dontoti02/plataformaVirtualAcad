@@ -7,23 +7,18 @@ use Modules\Tenant\Modules\Classroom\Enums\AnswerStatus;
 use Modules\Tenant\Modules\Classroom\Models\Participant;
 
 /**
- * Notas por indicador, por capacidad y final. Misma fórmula que la línea
- * actual (EvaluationHelper::updateScores):
+ * Recalcula promedios por indicador, capacidad y nota final de unidad didáctica.
  *
- * - indicador = promedio redondeado de sus tareas y evaluaciones calificadas;
- * - capacidad = promedio redondeado de sus indicadores con alguna calificada;
- * - final     = promedio redondeado de las capacidades con alguna calificada,
- *               usando la nota de recuperación en lugar de la de la capacidad
- *               cuando existe.
- *
- * Se recalcula a la persona entera dentro de la clase, no respuesta a
- * respuesta: así no depende de filas creadas de antemano y una respuesta de
- * un contenido sin indicador simplemente no cuenta.
+ * Combina tareas/evaluaciones calificadas (answer) con campos de notas directos
+ * configurados por Administración (student_indicator_grade): solo cuentan los
+ * campos efectivamente llenados por el docente (no nulos).
  */
 class CapacityScoreRepository
 {
     public static function recalculate(int $classroomId, int $personId): float
     {
+        CapacityRepository::ensureGradeFieldTables();
+
         $now = now();
 
         $answers = DB::table('answer')
@@ -43,9 +38,41 @@ class CapacityScoreRepository
                 'capacity.weight',
             ]);
 
-        $indicatorScores = $answers
-            ->groupBy('indicator_id')
-            ->map(fn ($items) => self::round($items->avg('score')));
+        $directGrades = DB::table('student_indicator_grade')
+            ->join('indicator_grade_field', 'student_indicator_grade.indicator_grade_field_id', '=', 'indicator_grade_field.id')
+            ->join('indicator', 'indicator_grade_field.indicator_id', '=', 'indicator.id')
+            ->join('capacity', 'indicator.capacity_id', '=', 'capacity.id')
+            ->where('capacity.classroom_id', $classroomId)
+            ->where('student_indicator_grade.person_id', $personId)
+            ->get([
+                'student_indicator_grade.score',
+                'indicator.id as indicator_id',
+                'indicator.capacity_id',
+                'capacity.weight',
+            ]);
+
+        $scoresByIndicator = [];
+        $capacityOf = [];
+        $weightOf = [];
+
+        foreach ($answers as $row) {
+            $indId = (int) $row->indicator_id;
+            $capId = (int) $row->capacity_id;
+            $scoresByIndicator[$indId][] = (float) $row->score;
+            $capacityOf[$indId] = $capId;
+            $weightOf[$capId] = $row->weight;
+        }
+
+        foreach ($directGrades as $row) {
+            $indId = (int) $row->indicator_id;
+            $capId = (int) $row->capacity_id;
+            $scoresByIndicator[$indId][] = (float) $row->score;
+            $capacityOf[$indId] = $capId;
+            $weightOf[$capId] = $row->weight;
+        }
+
+        $indicatorScores = collect($scoresByIndicator)
+            ->map(fn (array $items) => self::round(array_sum($items) / count($items)));
 
         foreach ($indicatorScores as $indicatorId => $score) {
             DB::table('student_indicator')->upsert(
@@ -61,29 +88,44 @@ class CapacityScoreRepository
             );
         }
 
-        $capacityOf = $answers->pluck('capacity_id', 'indicator_id');
-        $weightOf = $answers->pluck('weight', 'capacity_id');
-
         $capacityScores = $indicatorScores
             ->groupBy(fn ($score, $indicatorId) => $capacityOf[$indicatorId], true)
             ->map(fn ($scores) => self::round($scores->avg()));
 
         foreach ($capacityScores as $capacityId => $score) {
-            $weight = $weightOf[$capacityId];
+            $weight = $weightOf[$capacityId] ?? null;
 
             DB::table('student_capacity')->upsert(
                 [[
                     'person_id' => $personId,
                     'capacity_id' => $capacityId,
                     'score' => $score,
-                    'score_by_weight' => $weight ? $score * $weight : null,
+                    'score_by_weight' => $weight ? round($score * $weight, 2) : null,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]],
                 ['person_id', 'capacity_id'],
                 ['score', 'score_by_weight', 'updated_at'],
             );
+
+            if ($score < 10.0 || $score >= 13.0) {
+                DB::table('student_capacity')
+                    ->where('person_id', $personId)
+                    ->where('capacity_id', $capacityId)
+                    ->whereNotNull('recover_score')
+                    ->update([
+                        'recover_score' => null,
+                        'updated_at' => $now,
+                    ]);
+            }
         }
+
+        $hadCapacityNotesBefore = DB::table('student_capacity')
+            ->where('person_id', $personId)
+            ->whereIn('capacity_id', DB::table('capacity')
+                ->where('classroom_id', $classroomId)
+                ->select('id'))
+            ->exists();
 
         self::removeStale($classroomId, $personId, $indicatorScores->keys()->all(), $capacityScores->keys()->all());
 
@@ -92,15 +134,23 @@ class CapacityScoreRepository
             ->where('person_id', $personId)
             ->first();
 
-        // Sin ninguna nota por capacidad no hay nada que promediar: la nota
-        // final que tenga (importada o de antes de las capacidades) se respeta.
-        if ($capacityScores->isEmpty()) {
+        $activeCapacityIds = DB::table('student_capacity')
+            ->join('capacity', 'student_capacity.capacity_id', '=', 'capacity.id')
+            ->where('capacity.classroom_id', $classroomId)
+            ->where('student_capacity.person_id', $personId)
+            ->pluck('capacity.id');
+
+        if ($activeCapacityIds->isEmpty()) {
+            if ($hadCapacityNotesBefore && $participant) {
+                $participant->update(['score' => 0]);
+                return 0.0;
+            }
             return (float) ($participant?->score ?? 0);
         }
 
         $final = DB::table('student_capacity')
             ->where('person_id', $personId)
-            ->whereIn('capacity_id', $capacityScores->keys())
+            ->whereIn('capacity_id', $activeCapacityIds)
             ->avg(DB::raw('COALESCE(recover_score, score)'));
 
         $final = self::round($final);
@@ -110,11 +160,6 @@ class CapacityScoreRepository
         return (float) $final;
     }
 
-    /**
-     * Notas de indicadores y capacidades de la clase que ya no tienen ninguna
-     * calificación (p. ej. su contenido pasó a otro indicador). Una capacidad
-     * con nota de recuperación se conserva: esa nota la puso alguien a mano.
-     */
     private static function removeStale(int $classroomId, int $personId, array $indicatorIds, array $capacityIds): void
     {
         DB::table('student_indicator')
@@ -123,7 +168,7 @@ class CapacityScoreRepository
                 ->join('capacity', 'indicator.capacity_id', '=', 'capacity.id')
                 ->where('capacity.classroom_id', $classroomId)
                 ->select('indicator.id'))
-            ->whereNotIn('indicator_id', $indicatorIds)
+            ->when(!empty($indicatorIds), fn ($q) => $q->whereNotIn('indicator_id', $indicatorIds))
             ->delete();
 
         DB::table('student_capacity')
@@ -131,13 +176,13 @@ class CapacityScoreRepository
             ->whereIn('capacity_id', DB::table('capacity')
                 ->where('classroom_id', $classroomId)
                 ->select('id'))
-            ->whereNotIn('capacity_id', $capacityIds)
+            ->when(!empty($capacityIds), fn ($q) => $q->whereNotIn('capacity_id', $capacityIds))
             ->whereNull('recover_score')
             ->delete();
     }
 
-    public static function round($value): int
+    public static function round($value): float
     {
-        return $value === null ? 0 : (int) round($value);
+        return $value === null ? 0.0 : round((float) $value, 2);
     }
 }

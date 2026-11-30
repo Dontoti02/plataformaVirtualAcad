@@ -55,4 +55,44 @@ class PublicationUseCases
             return Response::error($e->getMessage());
         }
     }
+
+    public static function getConfig(int $classroomId)
+    {
+        try {
+            $result = PublicationRepository::getConfig($classroomId);
+            return Response::success($result);
+        } catch (Exception $e) {
+            return Response::error($e->getMessage());
+        }
+    }
+
+    public static function saveConfig(int $classroomId, Request $request)
+    {
+        try {
+            $result = PublicationRepository::saveConfig($classroomId, $request);
+            return Response::success($result);
+        } catch (Exception $e) {
+            return Response::error($e->getMessage());
+        }
+    }
+
+    public static function participation(int $classroomId)
+    {
+        try {
+            $result = PublicationRepository::participation($classroomId);
+            return Response::success($result);
+        } catch (Exception $e) {
+            return Response::error($e->getMessage());
+        }
+    }
+
+    public static function saveParticipation(int $classroomId, Request $request)
+    {
+        try {
+            $result = PublicationRepository::saveParticipation($classroomId, $request);
+            return Response::success($result);
+        } catch (Exception $e) {
+            return Response::error($e->getMessage());
+        }
+    }
 }

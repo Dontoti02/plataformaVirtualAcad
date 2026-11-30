@@ -4,23 +4,33 @@ body {
 }
 .header {
     position: fixed;
-    inset-block-start: -1.9cm;
-    inset-inline: 0;
-    height: 58px;
+    top: -1.85cm;
+    left: 0;
+    right: 0;
+    height: 1.55cm;
 }
 
-.header-bar {
+.header-table {
     width: 100%;
-    height: 58px;
-    position: relative;
+    border-collapse: collapse;
     border-bottom: 2px solid #1f3864;
 }
 
+.header-table td {
+    padding: 0 0 4px 0;
+    vertical-align: middle;
+}
+
+.header-name-cell {
+    text-align: left;
+}
+
+.header-logo-cell {
+    width: 72px;
+    text-align: right;
+}
+
 .header-name {
-    position: absolute;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 80%;
     margin: 0;
     font-size: 9.5pt;
     font-weight: bold;
@@ -29,10 +39,9 @@ body {
 }
 
 .header-logo {
-    position: absolute;
-    right: 0;
-    top: 4px;
-    height: 46px;
+    height: 44px;
+    width: auto;
+    display: inline-block;
 }
 
 .title {

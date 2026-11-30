@@ -11,7 +11,8 @@ class HistoryHelper
     public static function validateListStudentsRequest(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            "study_program_id"  => "required|numeric|exists:study_program,id",
+            'study_program_id' => 'nullable|numeric|exists:study_program,id',
+            'search'           => 'nullable|string|max:120',
         ]);
 
         if ($validator->fails()) {
@@ -24,7 +25,8 @@ class HistoryHelper
         $required = $is_student ? 'nullable' : 'required';
 
         $validator = Validator::make($request->all(), [
-            "person_id" => "$required|numeric|exists:person,id",
+            'person_id'        => "$required|numeric|exists:person,id",
+            'study_program_id' => 'nullable|numeric|exists:study_program,id',
         ]);
 
         if ($validator->fails()) {

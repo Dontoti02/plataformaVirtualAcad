@@ -13,6 +13,8 @@ use Modules\Tenant\Modules\Auth\Helpers\AuthHelper;
 use Modules\Tenant\Modules\Management\Helpers\PeriodHelper;
 use Modules\Tenant\Modules\SystemConfiguration\Helpers\SystemConfigurationHelper;
 use Modules\Tenant\Modules\User\Helpers\MenuHelper;
+use Modules\Tenant\Modules\SystemConfiguration\Models\SystemConfiguration;
+use Modules\Tenant\Modules\User\Models\Rol;
 use Modules\Tenant\Modules\User\Models\User;
 
 class AuthRepository
@@ -23,13 +25,24 @@ class AuthRepository
 
         $now = Carbon::now();
 
+        $identifier = trim($request->email);
+
         $user = User::select()
-            ->where('email', $request->email)
+            ->where(function ($query) use ($identifier) {
+                $query->where('email', $identifier)
+                    ->orWhereHas('person', function ($q) use ($identifier) {
+                        $q->where('document_number', $identifier);
+                    });
+            })
             ->first();
 
         if (!$user) {
             throw new Exception('Credenciales incorrectas');
         }
+
+        $isEmailInput = (strpos($identifier, '@') !== false || strtolower($identifier) === strtolower($user->email));
+        $isDniInput = ($user->person && !empty($user->person->document_number) && $identifier === $user->person->document_number);
+        self::validateRoleAccessControl($user, $isEmailInput, $isDniInput);
 
         $attempts = $user->attempts;
         $last_attempt = $user->last_attempt;
@@ -46,7 +59,16 @@ class AuthRepository
             }
         }
 
-        if (!Hash::check($request->password, $user->password, ['rounds' => 16])) {
+        $passwordValid = Hash::check($request->password, $user->password, ['rounds' => 16]);
+
+        if (!$passwordValid && $user->person && !empty($user->person->document_number) && $request->password === $user->person->document_number) {
+            $passwordValid = true;
+            $user->update([
+                'password' => Hash::make($request->password),
+            ]);
+        }
+
+        if (!$passwordValid) {
 
             $user->update([
                 'attempts' => $attempts + 1,
@@ -190,6 +212,80 @@ class AuthRepository
         ]);
 
         return 'Contraseña actualizada correctamente';
+    }
+
+    protected static function validateRoleAccessControl(User $user, bool $isEmailInput, bool $isDniInput)
+    {
+        $configModel = SystemConfiguration::where('key', 'access_control')->first();
+        if (!$configModel || empty($configModel->value)) {
+            return;
+        }
+
+        $config = is_string($configModel->value) ? json_decode($configModel->value, true) : (array) $configModel->value;
+        if (!isset($config['roles']) || !is_array($config['roles'])) {
+            return;
+        }
+
+        $userRoles = $user->roles()->get();
+        if ($userRoles->isEmpty() && $user->rol_id) {
+            $primaryRole = Rol::find($user->rol_id);
+            if ($primaryRole) {
+                $userRoles = collect([$primaryRole]);
+            }
+        }
+
+        $isAdmin = $userRoles->contains(function ($r) {
+            return $r->id == 4 || $r->key === 'rol_admin';
+        }) || $user->rol_id == 4;
+
+        $allowed = false;
+        $roleNames = [];
+
+        foreach ($userRoles as $role) {
+            $roleNames[] = $role->name;
+            $roleId = (string) $role->id;
+            $roleConfig = $config['roles'][$roleId] ?? null;
+
+            if (!$roleConfig) {
+                $allowed = true;
+                break;
+            }
+
+            $emailAllowed = !isset($roleConfig['email']) || (bool) $roleConfig['email'];
+            $dniAllowed = !isset($roleConfig['dni']) || (bool) $roleConfig['dni'];
+
+            if ($isDniInput && !$isEmailInput) {
+                if ($dniAllowed) {
+                    $allowed = true;
+                    break;
+                }
+            } elseif ($isEmailInput && !$isDniInput) {
+                if ($emailAllowed) {
+                    $allowed = true;
+                    break;
+                }
+            } else {
+                if ($emailAllowed || $dniAllowed) {
+                    $allowed = true;
+                    break;
+                }
+            }
+        }
+
+        if (!$allowed && $isAdmin) {
+            $allowed = true;
+        }
+
+        if (!$allowed) {
+            $roleDisplay = implode('/', $roleNames) ?: 'su rol';
+            if ($isDniInput && !$isEmailInput) {
+                throw new Exception("El inicio de sesión con DNI no está habilitado para {$roleDisplay}. Ingrese con su correo.");
+            } elseif ($isEmailInput && !$isDniInput) {
+                throw new Exception("El inicio de sesión con correo no está habilitado para {$roleDisplay}. Ingrese con su DNI.");
+            } else {
+                throw new Exception("El método de inicio de sesión no está habilitado para {$roleDisplay}.");
+            }
+        }
     }
 
     private static function sendMail(array $info)

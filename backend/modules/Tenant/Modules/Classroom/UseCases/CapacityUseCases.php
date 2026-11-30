@@ -71,6 +71,56 @@ class CapacityUseCases
         return self::transaction(fn () => CapacityRepository::deleteIndicator($id));
     }
 
+    public static function adminFilters()
+    {
+        try {
+            $result = CapacityRepository::adminFilters();
+            return Response::success($result);
+        } catch (Exception $e) {
+            return Response::error($e->getMessage());
+        }
+    }
+
+    public static function adminClassroomsByProgram(Request $request)
+    {
+        try {
+            $result = CapacityRepository::adminClassroomsByProgram($request);
+            return Response::success($result);
+        } catch (Exception $e) {
+            return Response::error($e->getMessage());
+        }
+    }
+
+    public static function adminEnsureSyllabusGroup(int $classroomId)
+    {
+        return self::transaction(fn () => CapacityRepository::adminEnsureSyllabusGroup($classroomId));
+    }
+
+    public static function adminReviewSyllabus(int $classroomId, Request $request)
+    {
+        return self::transaction(fn () => CapacityRepository::adminReviewSyllabus($classroomId, $request));
+    }
+
+    public static function adminSiblings(int $classroomId)
+    {
+        try {
+            $result = CapacityRepository::adminSiblings($classroomId);
+            return Response::success($result);
+        } catch (Exception $e) {
+            return Response::error($e->getMessage());
+        }
+    }
+
+    public static function adminClone(Request $request)
+    {
+        return self::transaction(fn () => CapacityRepository::adminClone($request));
+    }
+
+    public static function adminSyncSiblings(int $classroomId)
+    {
+        return self::transaction(fn () => CapacityRepository::adminSyncSiblings($classroomId));
+    }
+
     private static function transaction(Closure $action)
     {
         DB::beginTransaction();

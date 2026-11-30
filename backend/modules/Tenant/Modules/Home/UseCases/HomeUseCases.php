@@ -5,6 +5,7 @@ namespace Modules\Tenant\Modules\Home\UseCases;
 use Exception;
 use Modules\Shared\Helpers\SessionManager;
 use Modules\Shared\Utils\Response;
+use Modules\Tenant\Modules\Home\Repositories\HomeQualityRepository;
 use Modules\Tenant\Modules\Home\Repositories\HomeSecretaryRepository;
 use Modules\Tenant\Modules\Home\Repositories\HomeStudentRepository;
 use Modules\Tenant\Modules\Home\Repositories\HomeTeacherRepository;
@@ -26,6 +27,9 @@ class HomeUseCases
                     break;
                 case RolTenant::TEACHER:
                     $result = HomeTeacherRepository::home();
+                    break;
+                case RolTenant::QUALITY_HEAD:
+                    $result = HomeQualityRepository::home();
                     break;
                 default:
                     $result = HomeSecretaryRepository::home();

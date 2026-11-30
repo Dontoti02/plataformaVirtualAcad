@@ -35,23 +35,25 @@ class ContentRepository
         $user = User::find($session->id);
         $is_student = $user->rol_id === RolTenant::STUDENT;
 
-        \Modules\Tenant\Modules\Management\Helpers\StudyProgramHelper::validateClassroomAccess($classroom_id, $user);
-
         $classroom = Classroom::byKey('id', $classroom_id);
 
         $syllabus = ContentGroup::firstOrCreate([
-            'title' => 'Documentos Pedagógicos',
+            'title' => 'Sílabo',
             'classroom_id' => $classroom_id,
         ]);
 
+        $syllabusFiles = FileRepository::listByModel($syllabus);
+        $syllabusReview = CapacityRepository::getSyllabusReviewForClassroom($classroom_id, count($syllabusFiles) > 0);
+
         $syllabusMap = [
             ...$syllabus->only(['id', 'title']),
-            'files' => FileRepository::listByModel($syllabus),
+            'files'  => $syllabusFiles,
+            'review' => $syllabusReview,
         ];
 
         $contentGroups = ContentGroup::select()
             ->where('classroom_id', $classroom_id)
-            ->whereNotIn('title', ['Documentos Pedagógicos', 'Sílabo'])
+            ->whereNot('title', 'Sílabo')
             ->get();
 
         $contentGroupsMap = [];
@@ -91,7 +93,7 @@ class ContentRepository
             ];
         }
 
-        $hasCompetencies = $classroom->capacities()->exists();
+        $hasCompetencies = $classroom->capacities()->whereHas('indicators')->exists();
 
         $result = [
             'syllabus' => $syllabusMap,
@@ -119,7 +121,7 @@ class ContentRepository
             $classroom = Classroom::byKey('id', $classroom_id);
 
             // Con capacidades: sin al menos una no hay dónde colgar tareas y evaluaciones.
-            $hasCompetencies = $classroom->capacities()->exists();
+            $hasCompetencies = $classroom->capacities()->whereHas('indicators')->exists();
 
             $content = self::get($content->id);
 
@@ -475,7 +477,7 @@ class ContentRepository
                 NULL as date_limit,
                 NULL as status
             ")
-            ->whereIn('title', ['Documentos Pedagógicos', 'Sílabo'])
+            ->where('title', 'Sílabo')
             ->get();
 
         $contents = Content::selectRaw("
@@ -497,7 +499,7 @@ class ContentRepository
             ->leftJoin('indicator', 'content.indicator_id', 'indicator.id')
             ->leftJoin('capacity', 'indicator.capacity_id', 'capacity.id')
             ->where('content_group.classroom_id', $classroom_id)
-            ->whereNotIn('content_group.title', ['Documentos Pedagógicos', 'Sílabo'])
+            ->whereNot('content_group.title', 'Sílabo')
             ->orderBy('content_group.id', 'asc')
             ->orderBy('content.created_at', 'asc')
             ->get();

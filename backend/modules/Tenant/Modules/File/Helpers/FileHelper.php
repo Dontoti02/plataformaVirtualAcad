@@ -13,7 +13,7 @@ class FileHelper
     public static function validateRequest(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            "model"         => "required|string|in:content_group,content,answer,publication,training_content_group,training_content,training_answer,training_publication",
+            "model"         => "required|string|in:content_group,content,answer,publication,comment,training_content_group,training_content,training_answer,training_publication",
             "model_id"      => "required|numeric|exists:$request->model,id",
 
             "chunk"         => "required|file",
@@ -31,13 +31,10 @@ class FileHelper
     public static function validateFile($file)
     {
         $mimes = SystemConfigurationHelper::getValueByKey('extensions_allowed_to_upload');
-        $mimes = array_filter($mimes, function ($item) {
-            return $item->permitted == true;
-        });
-        $mimes = array_values($mimes);
-        $mimes = array_map(function ($item) {
-            return $item->extension;
-        }, $mimes);
+        $mimes = array_values(array_map(
+            fn ($item) => strtolower((string) $item->extension),
+            array_filter($mimes, fn ($item) => (bool) ($item->permitted ?? false))
+        ));
 
         $size_mb = SystemConfigurationHelper::getValueByKey('maximum_file_size_to_upload');
 
@@ -49,9 +46,9 @@ class FileHelper
             throw new Exception('El archivo excede el tamaño máximo permitido');
         }
 
-        $file_extension = $file->getClientOriginalExtension();
+        $file_extension = strtolower((string) $file->getClientOriginalExtension());
 
-        if (!in_array($file_extension, $mimes)) {
+        if (!in_array($file_extension, $mimes, true)) {
             throw new Exception('Formato de archivo no admitido');
         }
     }
@@ -60,10 +57,10 @@ class FileHelper
     {
         // Obtenemos el archivo y la información necesaria
         $chunk = $request->file('chunk');
-        $chunk_uid = $request->chunk_uid;
-        $chunk_name = $request->chunk_name;
-        $chunk_total = $request->chunk_total;
-        $chunk_number = $request->chunk_number;
+        $chunk_uid = preg_replace('/[^A-Za-z0-9_-]/', '', (string) $request->chunk_uid) ?: uniqid('chk_', true);
+        $chunk_name = basename((string) $request->chunk_name);
+        $chunk_total = (int) $request->chunk_total;
+        $chunk_number = (int) $request->chunk_number;
 
         // Creamos un directorio temporal para almacenar los fragmentos
         $temp_dir = storage_path('app/chunks/' . $chunk_uid);
@@ -76,14 +73,16 @@ class FileHelper
 
         // Si todos los fragmentos han sido cargados
         if (self::allChunksUploaded($temp_dir, $chunk_total)) {
-            // Unimos todos los fragmentos
-            self::mergeChunks($temp_dir, $chunk_name, $chunk_total);
+            $merged_name = $chunk_uid . '_' . $chunk_name;
+
+            // Unimos todos los fragmentos en una ruta aislada por uid
+            self::mergeChunks($temp_dir, $merged_name, $chunk_total);
 
             // Eliminamos el directorio temporal
             self::deleteDirectory($temp_dir);
 
-            // Obtenemos el archivo final y lo retornamos
-            $file = self::getUploadedFile($chunk_name);
+            // Obtenemos el archivo final preservando el nombre original para metadata
+            $file = self::getUploadedFile($merged_name, $chunk_name);
 
             return $file;
         }
@@ -102,9 +101,9 @@ class FileHelper
         return true;
     }
 
-    private static function mergeChunks($temp_dir, $chunk_name, $chunk_total)
+    private static function mergeChunks($temp_dir, $merged_name, $chunk_total)
     {
-        $file_path = storage_path('app/uploads/' . $chunk_name);
+        $file_path = storage_path('app/uploads/' . $merged_name);
 
         // Crea los directorios en la ruta si no existen
         $dir_path = dirname($file_path);
@@ -133,25 +132,25 @@ class FileHelper
         fclose($file);
     }
 
-    private static function getUploadedFile($chunk_name)
+    private static function getUploadedFile($merged_name, $original_name = null)
     {
-        $file_path = storage_path('app/uploads/' . $chunk_name);
+        $file_path = storage_path('app/uploads/' . $merged_name);
 
         if (!file_exists($file_path)) {
             throw new Exception('Archivo no encontrado');
         }
 
-        // Crea una nueva instancia de UploadedFile
-        $file = new UploadedFile($file_path, $chunk_name);
+        // Crea una nueva instancia de UploadedFile conservando el nombre original
+        $file = new UploadedFile($file_path, $original_name ?: $merged_name);
 
         return $file;
     }
 
     public static function deleteUploadedFile($chunk)
     {
-        $chunk_name = $chunk->getClientOriginalName();
-
-        $file_path = storage_path('app/uploads/' . $chunk_name);
+        $file_path = method_exists($chunk, 'getPathname')
+            ? $chunk->getPathname()
+            : storage_path('app/uploads/' . $chunk->getClientOriginalName());
 
         self::deleteDirectory($file_path);
     }

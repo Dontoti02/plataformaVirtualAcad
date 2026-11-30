@@ -17,7 +17,12 @@ use Modules\Tenant\Modules\Classroom\Controllers\EvaluationController;
 use Modules\Tenant\Modules\Classroom\Controllers\CapacityController;
 use Modules\Tenant\Modules\Classroom\Controllers\NoteController;
 use Modules\Tenant\Modules\Classroom\Controllers\EvaluationGroupController;
+use Modules\Tenant\Modules\Classroom\Controllers\DpiConfigController;
+use Modules\Tenant\Modules\Classroom\Controllers\DpiReportController;
 use Modules\Tenant\Modules\Classroom\Controllers\PublicationController;
+use Modules\Tenant\Modules\Classroom\Controllers\QualityMonitoringController;
+use Modules\Tenant\Modules\Classroom\Controllers\ReportCardController;
+use Modules\Tenant\Modules\Classroom\Controllers\SecretaryAttendanceController;
 use Modules\Tenant\Modules\EvaluationForm\Controllers\EvaluationFormController;
 use Modules\Tenant\Modules\Export\Controllers\ExportController;
 use Modules\Tenant\Modules\File\Controllers\FileController;
@@ -29,7 +34,6 @@ use Modules\Tenant\Modules\Management\Controllers\PeriodController;
 use Modules\Tenant\Modules\Management\Controllers\RegistrationController;
 use Modules\Tenant\Modules\Management\Controllers\StudyProgramController;
 use Modules\Tenant\Modules\MeritOrder\Controllers\MeritOrderController;
-use Modules\Tenant\Modules\FailedStudents\Controllers\FailedStudentsController;
 use Modules\Tenant\Modules\Schedule\Controllers\ScheduleController;
 use Modules\Tenant\Modules\SystemConfiguration\Controllers\SystemConfigurationController;
 use Modules\Tenant\Modules\Testing\TestingController;
@@ -116,7 +120,9 @@ Route::group(['middleware' => [
     ->group(function () {
       Route::get('params', 'params');
       Route::post('list', 'list');
+      Route::get('candidates', 'candidates');
       Route::post('create', 'create');
+      Route::post('assign-role', 'assignRole');
       Route::put('update/{id}', 'update');
       Route::put('change/password/{id}', 'changePassword');
       Route::post('change/photo/{id}', 'changePhoto');
@@ -184,11 +190,20 @@ Route::group(['middleware' => [
       Route::post('list', 'list');
       Route::post('report', 'report');
       Route::post('save-recovery', 'saveRecovery');
+      Route::post('save-direct', 'saveDirect');
+      Route::post('clear-student', 'clearStudent');
     });
 
   Route::controller(CapacityController::class)
     ->prefix('capacity')
     ->group(function () {
+      Route::get('admin/filters', 'adminFilters');
+      Route::post('admin/classrooms', 'adminClassroomsByProgram');
+      Route::post('admin/syllabus/{classroomId}', 'adminEnsureSyllabusGroup');
+      Route::post('admin/syllabus-review/{classroomId}', 'adminReviewSyllabus');
+      Route::get('admin/siblings/{classroomId}', 'adminSiblings');
+      Route::post('admin/clone', 'adminClone');
+      Route::post('admin/sync-siblings/{classroomId}', 'adminSyncSiblings');
       Route::get('list/{classroomId}', 'list');
       Route::post('create', 'create');
       Route::post('create/with-indicators', 'createWithIndicators');
@@ -200,6 +215,50 @@ Route::group(['middleware' => [
       Route::put('update/indicator/{id}', 'updateIndicator');
       Route::put('sort/indicator/{id}/{position}', 'sortIndicator');
       Route::delete('delete/indicator/{id}', 'deleteIndicator');
+    });
+
+  Route::controller(QualityMonitoringController::class)
+    ->prefix('quality')
+    ->group(function () {
+      Route::get('filters', 'filters');
+      Route::post('list', 'list');
+      Route::get('classroom/{id}', 'classroomDetail');
+      Route::get('classroom/{id}/attendance', 'classroomAttendance');
+      Route::get('export', 'exportDaily');
+    });
+
+  Route::controller(SecretaryAttendanceController::class)
+    ->prefix('secretary-attendance')
+    ->group(function () {
+      Route::get('filters', 'filters');
+      Route::post('list', 'list');
+      Route::get('classroom/{id}', 'classroomDetail');
+      Route::get('export-program/{type}', 'exportProgram');
+      Route::post('students', 'listStudents');
+      Route::post('student-report', 'studentAttendance');
+    });
+
+  Route::controller(DpiConfigController::class)
+    ->prefix('dpi-config')
+    ->group(function () {
+      Route::get('index', 'index');
+      Route::put('programs', 'savePrograms');
+      Route::put('classrooms', 'saveClassrooms');
+    });
+
+  Route::controller(DpiReportController::class)
+    ->prefix('dpi-report')
+    ->group(function () {
+      Route::get('filters', 'filters');
+      Route::post('list', 'list');
+    });
+
+  Route::controller(ReportCardController::class)
+    ->prefix('report-card')
+    ->group(function () {
+      Route::get('filters', 'filters');
+      Route::post('list/students', 'listStudents');
+      Route::post('get', 'get');
     });
 
   Route::controller(ContentGroupController::class)
@@ -230,6 +289,10 @@ Route::group(['middleware' => [
       Route::post('create', 'create');
       Route::put('update/{id}', 'update');
       Route::delete('delete/{id}', 'delete');
+      Route::get('config/{classroom_id}', 'getConfig');
+      Route::post('config/{classroom_id}', 'saveConfig');
+      Route::get('participation/{classroom_id}', 'participation');
+      Route::post('participation/{classroom_id}', 'saveParticipation');
     });
 
   Route::controller(CommentController::class)
@@ -251,6 +314,7 @@ Route::group(['middleware' => [
     ->prefix('file')
     ->group(function () {
       Route::get('download/{uuid}', 'download');
+      Route::get('preview/{uuid}', 'preview');
       Route::post('upload', 'upload');
       Route::delete('delete/{id}/{model}', 'delete');
     });
@@ -330,6 +394,7 @@ Route::group(['middleware' => [
       Route::get('filters', 'filters');
       Route::post('list/students', 'listStudents');
       Route::post('list', 'list');
+      Route::post('consolidated', 'consolidated');
     });
 
   Route::controller(StudyProgramController::class)
@@ -337,6 +402,8 @@ Route::group(['middleware' => [
     ->group(function () {
       Route::get('filters', 'filters');
       Route::post('list', 'list');
+      Route::post('list/students', 'listStudents');
+      Route::post('progress', 'progress');
     });
 
   Route::controller(HistoryController::class)
@@ -355,13 +422,6 @@ Route::group(['middleware' => [
 
   Route::controller(MeritOrderController::class)
     ->prefix('merit_order')
-    ->group(function () {
-      Route::get('filters', 'filters');
-      Route::post('list', 'list');
-    });
-
-  Route::controller(FailedStudentsController::class)
-    ->prefix('failed_students')
     ->group(function () {
       Route::get('filters', 'filters');
       Route::post('list', 'list');
@@ -466,6 +526,7 @@ Route::group(['middleware' => [
       Route::get('filters', 'filters');
       Route::post('list/students', 'listStudents');
       Route::post('list', 'list');
+      Route::post('consolidated', 'consolidated');
     });
 
   Route::controller(StudyProgramController::class)
@@ -473,6 +534,8 @@ Route::group(['middleware' => [
     ->group(function () {
       Route::get('filters', 'filters');
       Route::post('list', 'list');
+      Route::post('list/students', 'listStudents');
+      Route::post('progress', 'progress');
     });
 
   Route::controller(HistoryController::class)
@@ -491,13 +554,6 @@ Route::group(['middleware' => [
 
   Route::controller(MeritOrderController::class)
     ->prefix('merit_order')
-    ->group(function () {
-      Route::get('filters', 'filters');
-      Route::post('list', 'list');
-    });
-
-  Route::controller(FailedStudentsController::class)
-    ->prefix('failed_students')
     ->group(function () {
       Route::get('filters', 'filters');
       Route::post('list', 'list');

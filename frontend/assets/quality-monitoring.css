@@ -1,0 +1,89 @@
+.qm-kpi-card {
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 10px;
+  background-color: rgb(var(--v-theme-surface));
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.qm-program-pill {
+  cursor: pointer;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 10px;
+  padding: 10px 12px;
+  background-color: rgb(var(--v-theme-surface));
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  min-width: 210px;
+  flex: 1 1 220px;
+}
+
+.qm-program-pill:hover {
+  border-color: rgba(var(--v-theme-primary), 0.55);
+  background-color: rgba(var(--v-theme-primary), 0.03);
+}
+
+.qm-program-pill--active {
+  border-color: rgb(var(--v-theme-primary)) !important;
+  background-color: rgba(var(--v-theme-primary), 0.08) !important;
+  box-shadow: 0 2px 10px rgba(var(--v-theme-primary), 0.12);
+}
+
+.qm-table th {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  background-color: rgba(var(--v-theme-on-surface), 0.025);
+}
+
+.qm-table td {
+  vertical-align: middle;
+  padding-top: 10px !important;
+  padding-bottom: 10px !important;
+}
+
+.qm-table tbody tr:hover {
+  background-color: rgba(var(--v-theme-primary), 0.03);
+}
+
+.qm-content-card {
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 10px;
+  background-color: rgb(var(--v-theme-surface));
+}
+
+.qm-date-item {
+  cursor: pointer;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 8px;
+  padding: 10px 12px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.qm-date-item:hover {
+  border-color: rgba(var(--v-theme-primary), 0.5);
+  background-color: rgba(var(--v-theme-primary), 0.03);
+}
+
+.qm-date-item--active {
+  border-color: rgb(var(--v-theme-primary)) !important;
+  background-color: rgba(var(--v-theme-primary), 0.08) !important;
+}
+
+.qm-forum-card {
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 10px;
+  background-color: rgb(var(--v-theme-surface));
+}
+
+.qm-preview-frame {
+  width: 100%;
+  height: 72vh;
+  border: none;
+  border-radius: 6px;
+  background: #f5f5f5;
+}
+
+.qm-rich-html img {
+  max-width: 100%;
+  height: auto;
+}

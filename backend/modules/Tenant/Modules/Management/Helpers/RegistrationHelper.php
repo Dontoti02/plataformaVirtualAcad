@@ -11,8 +11,9 @@ class RegistrationHelper
     public static function validateListStudentsRequest(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            "period_id"         => "required|numeric|exists:period,id",
-            "study_program_id"  => "required|numeric|exists:study_program,id",
+            'period_id'        => 'nullable|numeric|exists:period,id',
+            'study_program_id' => 'nullable|numeric|exists:study_program,id',
+            'search'           => 'nullable|string|max:120',
         ]);
 
         if ($validator->fails()) {
@@ -22,11 +23,11 @@ class RegistrationHelper
 
     public static function validateListRequest(Request $request, $is_student)
     {
-        $required = $is_student ? "nullable" : "required";
+        $required = $is_student ? 'nullable' : 'required';
 
         $validator = Validator::make($request->all(), [
-            "period_id" => "required|numeric|exists:period,id",
-            "person_id" => "$required|numeric|exists:person,id",
+            'period_id' => 'required|numeric|exists:period,id',
+            'person_id' => "$required|numeric|exists:person,id",
         ]);
 
         if ($validator->fails()) {
@@ -36,10 +37,10 @@ class RegistrationHelper
 
     public static function validateConsolidatedRequest(Request $request, $is_student)
     {
-        $required = $is_student ? "nullable" : "required";
+        $required = $is_student ? 'nullable' : 'required';
 
         $validator = Validator::make($request->all(), [
-            "person_id" => "$required|numeric|exists:person,id",
+            'person_id' => "$required|numeric|exists:person,id",
         ]);
 
         if ($validator->fails()) {

@@ -62,4 +62,39 @@ class CapacityController extends Controller
     {
         return CapacityUseCases::deleteIndicator($id);
     }
+
+    public function adminFilters()
+    {
+        return CapacityUseCases::adminFilters();
+    }
+
+    public function adminClassroomsByProgram(Request $request)
+    {
+        return CapacityUseCases::adminClassroomsByProgram($request);
+    }
+
+    public function adminEnsureSyllabusGroup(int $classroomId)
+    {
+        return CapacityUseCases::adminEnsureSyllabusGroup($classroomId);
+    }
+
+    public function adminReviewSyllabus(int $classroomId, Request $request)
+    {
+        return CapacityUseCases::adminReviewSyllabus($classroomId, $request);
+    }
+
+    public function adminSiblings(int $classroomId)
+    {
+        return CapacityUseCases::adminSiblings($classroomId);
+    }
+
+    public function adminClone(Request $request)
+    {
+        return CapacityUseCases::adminClone($request);
+    }
+
+    public function adminSyncSiblings(int $classroomId)
+    {
+        return CapacityUseCases::adminSyncSiblings($classroomId);
+    }
 }

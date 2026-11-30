@@ -61,7 +61,7 @@ class Generate
         $sheet = $spreadsheet->getActiveSheet();
         $sheet = $template::template($sheet, $data);
         $sheet->setShowGridlines(false);
-        $sheet->setTitle(mb_substr($data->sheetTitle ?? $data->title, 0, 31));
+        $sheet->setTitle($data->title);
         $sheet->getProtection()->setSheet($data->protectSheet ?? true);
         $writer = new Xlsx($spreadsheet);
 

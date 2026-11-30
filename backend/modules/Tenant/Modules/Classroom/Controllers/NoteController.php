@@ -22,4 +22,14 @@ class NoteController extends Controller
     {
         return NoteUseCases::saveRecovery($request);
     }
+
+    public function saveDirect(Request $request)
+    {
+        return NoteUseCases::saveDirect($request);
+    }
+
+    public function clearStudent(Request $request)
+    {
+        return NoteUseCases::clearStudent($request);
+    }
 }

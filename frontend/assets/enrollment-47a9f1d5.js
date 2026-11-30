@@ -1,1 +1,834 @@
-import{d as Q,l as v,ax as $e,s as t,o as i,c as u,q as e,w as l,F as w,a as D,ay as me,n as a,R as G,A as K,y as f,L as O,b as I,I as ie,aB as F,a3 as ye,cd as re,B as j,W as Z,e6 as we,H as ae,J as ee,G as te,N as _e,O as fe,aL as Fe,t as Ie,eb as pe}from"./index-8c561bc9.js";import{S as Ee,C as Pe,a as ve}from"./participants.service-0e091438.js";import{V as N}from"./VSkeletonLoader-879d1a83.js";import{a as h,V as E}from"./VRow-d41af6d5.js";import{V as W}from"./VDivider-6ce12153.js";import{V as se,a as oe,b as ne,c as xe}from"./VExpansionPanel-c0ab23a0.js";import{V as be}from"./VTable-57bde743.js";import{V as De}from"./VChip-14790242.js";import{F as he,_ as Te}from"./ResourceItem.vue_vue_type_style_index_0_lang-c7d50560.js";import{_ as ke}from"./DownloadReportBtn.vue_vue_type_script_setup_true_lang-bcab1fc2.js";import{c as Be,C as ze,d as H}from"./file-utils-7ff42152.js";import{_ as Le}from"./StudentsList.vue_vue_type_script_setup_true_lang-22a3b3a6.js";import{C as Ae}from"./classroom.service-af65ddb2.js";import{a as Ne,V as Re}from"./VTabs-6536e886.js";import{a as le,V as Ue}from"./VWindowItem-45128f7c.js";import{_ as je}from"./AppAutocomplete.vue_vue_type_script_setup_true_lang-9b45fbe9.js";import{_ as qe}from"./AppSelect.vue_vue_type_script_setup_true_lang-2cb5367b.js";import{E as L}from"./enrollments.service-344a25d7.js";import{D as Me}from"./date-formatting-4825c390.js";import{B as We,P as He}from"./pencil-rocket-162a63cb.js";import{V as Je}from"./VSpacer-5736ebc7.js";import{b as ge}from"./route-block-83d24a4e.js";import"./VTooltip-fbe42811.js";import"./VMenu-f82b88f6.js";import"./VList-642099ff.js";import"./VDataTable-07129cea.js";import"./VSelect-ecad8101.js";import"./VCheckboxBtn-c3689f86.js";import"./filter-48ae7f69.js";import"./VSlideGroup-b42dd5d2.js";import"./VAutocomplete-c96249b2.js";const Ke={class:"d-flex align-center h-100"},Oe={class:"d-flex flex-column gap-y-1"},Ze=a("div",{class:"text-body-1 text-capitalize"}," Estado ",-1),Qe={class:"text-h4"},Xe={class:"d-flex align-center h-100"},Ye={class:"d-flex flex-column gap-y-1"},Ge=a("div",{class:"text-body-1 text-capitalize"}," Nota final ",-1),et={class:"text-h4"},tt={class:"d-flex align-center h-100"},lt={class:"d-flex flex-column gap-y-1"},at=a("div",{class:"text-body-1 text-capitalize"}," Próxima evaluación ",-1),st={class:"text-h4"},ot={class:"text-body-1 text-capitalize"},nt=a("thead",null,[a("tr",null,[a("th",null," Evaluaciones "),a("th",{class:"text-center"}," Fecha programada "),a("th",{class:"text-center"}," Fecha de registro "),a("th",{class:"text-center"}," Competencia "),a("th",{class:"text-center"}," Puntaje ")])],-1),it={class:"text-center"},rt={class:"text-center"},dt={class:"text-center"},ct={class:"text-center"},ut=Q({__name:"StudentScoresForSecretary",props:{classroomId:null,student:null},setup(P){const d=P,m=["#9575CD","#7986CB","#4DB6AC","#BA68C8","#F06292",""],p=v(),S=v(!1),y=()=>{S.value=!0,Ee.getStudentScoresForTeacher(d.classroomId,d.student.person_id).then(C=>{p.value=C.data}).catch(C=>{F.error(C)}).finally(()=>{S.value=!1})};return $e(()=>{y()}),(C,x)=>t(S)?(i(),u(w,{key:0},[e(t(N),{type:"list-item",class:"mb-5"}),e(E,null,{default:l(()=>[(i(),u(w,null,D(3,s=>e(h,{key:s,cols:"12",md:"4"},{default:l(()=>[e(t(N),{type:"article",class:"mb-5"})]),_:2},1024)),64))]),_:1}),e(t(N),{type:"table-tbody",class:"mb-5"})],64)):(i(),u(w,{key:1},[e(O,{class:"mb-6"},{default:l(()=>[e(me,null,{default:l(()=>[e(E,null,{default:l(()=>[e(h,{cols:"12",md:"4",class:"px-6"},{default:l(()=>{var s;return[a("div",Ke,[e(G,{class:"mr-4",color:"info",variant:"tonal",rounded:""},{default:l(()=>[e(K,{size:"large",icon:"tabler-check"})]),_:1}),a("div",Oe,[Ze,a("h4",Qe,f(((s=t(p))==null?void 0:s.status)||"No disponible"),1)])])]}),_:1}),e(W,{class:"d-md-block d-none",vertical:""}),e(W,{class:"d-md-none d-block"}),e(h,{cols:"12",md:"4",class:"px-6"},{default:l(()=>{var s;return[a("div",Xe,[e(G,{class:"mr-4",color:"success",variant:"tonal",rounded:""},{default:l(()=>[e(K,{size:"large",icon:"tabler-school"})]),_:1}),a("div",Ye,[Ge,a("h4",et,f((s=t(p))==null?void 0:s.final_note),1)])])]}),_:1}),e(W,{class:"d-md-block d-none",vertical:""}),e(W,{class:"d-md-none d-block"}),e(h,{cols:"12",md:"4",class:"px-6"},{default:l(()=>{var s,g,_,r;return[a("div",tt,[e(G,{class:"mr-4",color:"primary",variant:"tonal",rounded:""},{default:l(()=>[e(K,{size:"large",icon:"tabler-file-time"})]),_:1}),a("div",lt,[at,a("h4",st,f((s=t(p))!=null&&s.next_evaluation?(g=t(p))==null?void 0:g.next_evaluation.title:"No disponible"),1),a("div",ot,f((_=t(p))!=null&&_.next_evaluation?(r=t(p))==null?void 0:r.next_evaluation.date_start:"No disponible"),1)])])]}),_:1})]),_:1})]),_:1})]),_:1}),e(xe,{multiple:""},{default:l(()=>{var s;return[(i(!0),u(w,null,D(((s=t(p))==null?void 0:s.content_groups)||[],g=>(i(),I(se,{key:g.id},{default:l(()=>[e(oe,null,{default:l(()=>[a("h3",null,f(g.title),1)]),_:2},1024),e(ne,{class:"mt-2"},{default:l(()=>[e(be,{density:"compact",class:"text-no-wrap"},{default:l(()=>[nt,a("tbody",null,[(i(!0),u(w,null,D(g.evaluations||[],_=>(i(),u("tr",{key:_.id},[a("td",null,f(_.title),1),a("td",it,f(_.date),1),a("td",rt,f(_.date_start),1),a("td",dt,f(_.evaluation_group),1),a("td",ct,f(_.score),1)]))),128))])]),_:2},1024),e(W),e(O,{elevation:"0"},{default:l(()=>[e(me,{class:"px-4"},{default:l(()=>[e(E,null,{default:l(()=>[(i(!0),u(w,null,D(g.evaluation_groups||[],(_,r)=>(i(),I(De,{key:_,class:"mr-2 mt-2",style:{height:"30px","font-size":"15px"},color:m[r]||"primary"},{default:l(()=>[ie(f(`${_.title} (${_.weight*100}%): ${_.score} pts `),1)]),_:2},1032,["color"]))),128))]),_:2},1024)]),_:2},1024)]),_:2},1024)]),_:2},1024)]),_:2},1024))),128))]}),_:1})],64))}}),mt={key:0},_t={key:1},ft={key:2},pt=Q({__name:"CourseContentForSecretary",props:{classroomId:null},emits:["selected"],setup(P,{emit:d}){const m=P,p=ye(),S=v(null),y=v(!1),C=v(!1),x=v(null),s=v(),g=v(null),_=()=>{ve.getContentList(m.classroomId).then(k=>{s.value=k.data.syllabus,g.value=k.data.content_groups}).catch(k=>{console.error(k)})},r=()=>{S.value&&S.value.click()},T=async k=>{var b;if(k.target.files.length>0&&p.get().user!==null&&((b=p.get().user)==null?void 0:b.maximumFileSizeToUpload)!==void 0){const V=k.target.files[0];x.value={file:{id:0,url:"",uuid:"",metadata:{extension:V.name.split(".").pop(),originalName:V.name,size:V.size,type:"file",unit:"bytes"}},progress:0};const $=Be(V,ze),z=we(16);let R=0,M=null;const J=[];y.value=!0,$.forEach((X,Y)=>{const o=he.uploadFile({model_id:s.value.id,model:"content_group",chunk:X,chunk_uid:z,chunk_number:Y+1,chunk_total:$.length,chunk_name:V.name}).then(n=>{R++,x.value.progress=Math.round(R/$.length*100),Array.isArray(n.data)&&(M=n.data)}).catch(n=>{console.error(n)});J.push(o)}),await Promise.all(J).then(()=>{x.value=null,M&&(s.value.files=M),y.value=!1,S.value&&(S.value.value="")})}},q=k=>{y.value=!0,he.deleteFile("content_group",k).then(()=>{var b,A;console.log((b=s.value)==null?void 0:b.files),s.value.files=s.value.files.filter(V=>V.id!==k),console.log((A=s.value)==null?void 0:A.files)}).catch(b=>{F.error(b)}).finally(()=>{y.value=!1})};re(()=>{_()});const B=async k=>{C.value=!0,ve.downloadContentList(k,m.classroomId).then(b=>{H(b)}).catch(b=>{F.error(b)}).finally(()=>{C.value=!1})};return(k,b)=>{const A=ke,V=Te;return t(g)===null?(i(),u("div",mt,[e(E,null,{default:l(()=>[e(h,{cols:"12"},{default:l(()=>[e(t(N),{type:"list-item-three-line,list-item-three-line,list-item-three-line"})]),_:1})]),_:1})])):t(g).length===0&&t(s)===void 0?(i(),u("div",_t,[e(E,null,{default:l(()=>[e(h,{cols:"12",class:"text-center"},{default:l(()=>[ie(" Aún no se ha agregado contenido a esta clase. ")]),_:1})]),_:1})])):(i(),u("div",ft,[e(E,{class:"mb-4",justify:"space-between"},{default:l(()=>[e(h,{cols:"12",md:"6",class:"py-0"},{default:l(()=>[e(A,{text:"Descargar listado",variant:"outlined",loading:t(C),onDownload:B},null,8,["loading"])]),_:1})]),_:1}),e(xe,{multiple:""},{default:l(()=>[t(s)!==void 0?(i(),I(se,{key:0},{default:l(()=>[e(oe,null,{default:l(()=>[a("h3",null,f(t(s).title),1)]),_:1}),e(ne,{class:"pt-4"},{default:l(()=>[e(E,{class:"pt-0 pb-2 px-4"},{default:l(()=>[(i(!0),u(w,null,D(t(s).files,$=>(i(),I(h,{key:$.id,cols:"12",md:"4",sm:"6"},{default:l(()=>[e(V,{"content-resource":$,disabled:t(y),removable:"",onRemove:b[0]||(b[0]=z=>q(z))},null,8,["content-resource","disabled"])]),_:2},1024))),128)),t(x)!==null?(i(),I(h,{key:0,cols:"12",md:"4",sm:"6"},{default:l(()=>[e(V,{"content-resource":t(x).file,disabled:"",progress:t(x).progress,removable:""},null,8,["content-resource","progress"])]),_:1})):j("",!0),e(h,{cols:"12",md:"4",sm:"6",class:"d-flex justify-center align-center",style:{"min-height":"60.4px"}},{default:l(()=>[e(Z,{icon:"tabler-plus",variant:"outlined",color:"primary",text:"Agregar recurso",onClick:r}),a("input",{ref_key:"fileInput",ref:S,type:"file",style:{display:"none"},onChange:T},null,544)]),_:1})]),_:1})]),_:1})]),_:1})):j("",!0),(i(!0),u(w,null,D(t(g),$=>(i(),I(se,{key:$.id},{default:l(()=>[e(oe,null,{default:l(()=>[a("h3",null,f($.title),1)]),_:2},1024),e(ne,{class:"pt-4"},{default:l(()=>[(i(!0),u(w,null,D($.contents,z=>(i(),I(Pe,{key:z.id,"content-item":z,"content-group-id":$.id,onSelected:b[1]||(b[1]=R=>d("selected",R))},null,8,["content-item","content-group-id"]))),128))]),_:2},1024)]),_:2},1024))),128))]),_:1})]))}}}),vt={class:"mb-4"},ht={key:1,class:"d-flex justify-space-between align-end"},gt={class:"d-flex align-center"},yt={class:"text-body-1 text-capitalize"},xt=Q({__name:"CoursePanelsForSecretary",props:{classroomId:null,initialActiveTab:{default:"content"},student:null},emits:["toBack"],setup(P,{emit:d}){const m=P,p=v(m.initialActiveTab),S=[{title:"Contenido",icon:"tabler-book-2",tab:"content"},{title:"Participantes",icon:"tabler-users",tab:"students"},{title:"Calificaciones",icon:"tabler-school",tab:"scores"}],y=v(null),C=()=>{Ae.getClassroom(m.classroomId).then(x=>{y.value=x.data}).catch(x=>{F.error(x)})};return re(()=>{C()}),(x,s)=>{const g=pt,_=ut;return i(),u("div",null,[a("div",vt,[t(y)===null?(i(),I(t(N),{key:0,type:"list-item"})):(i(),u("div",ht,[a("div",gt,[e(Z,{variant:"tonal",icon:"tabler-chevron-left",class:"mr-2",density:"compact",rounded:"sm",onClick:s[0]||(s[0]=r=>d("toBack"))}),a("h2",null,f(t(y).course),1)]),a("div",yt," Estudiante: "+f(m.student.names.toLocaleLowerCase()),1)]))]),e(Re,{modelValue:t(p),"onUpdate:modelValue":s[1]||(s[1]=r=>ae(p)?p.value=r:null),class:"v-tabs-pill"},{default:l(()=>[(i(),u(w,null,D(S,r=>e(Ne,{key:r.icon,value:r.tab,onClick:()=>x.$router.push({query:{tab:r.tab,type:x.$router.currentRoute.value.query.type}})},{default:l(()=>[e(K,{size:"20",start:"",icon:r.icon},null,8,["icon"]),ie(" "+f(r.title),1)]),_:2},1032,["value","onClick"])),64))]),_:1},8,["modelValue"]),e(Ue,{modelValue:t(p),"onUpdate:modelValue":s[2]||(s[2]=r=>ae(p)?p.value=r:null),class:"mt-6 disable-tab-transition",touch:!1},{default:l(()=>[e(le,{value:"content"},{default:l(()=>[e(g,{"classroom-id":P.classroomId},null,8,["classroom-id"])]),_:1}),e(le,{value:"students"},{default:l(()=>[e(Le,{"classroom-id":P.classroomId},null,8,["classroom-id"])]),_:1}),e(le,{value:"scores"},{default:l(()=>[e(_,{"classroom-id":P.classroomId,student:P.student},null,8,["classroom-id","student"])]),_:1})]),_:1},8,["modelValue"])])}}}),bt={key:0,class:"mt-4 w-100 d-flex justify-center"},kt=["src"],St=a("h1",null,"Matrículas",-1),Ct=["src"],Vt=a("p",{class:"mb-0 text-center"}," Por favor, seleccione los filtros para visualizar las matrículas. ",-1),$t={class:"text-capitalize"},wt={class:"text-capitalize"},Ft={class:"text-capitalize text-center"},It={class:"text-center"},Et={class:"text-center"},Pt={class:"text-center"},Dt={key:0},Tt=["colspan"],Bt={key:1},zt=["colspan"],Lt=Q({__name:"enrollment",setup(P){const d=ye(),m=v({active:!1,classroomId:0,initialTab:"content",student:null}),p=v(!1),S=v(!1),y=v(!1),C=v(!1),x=v(!1),s=v(d.get().academicPeriod.id),g=v({periods:[],study_programs:[]}),_=v([]),r=v({period_id:null,person_id:null}),T=v({period_id:null,study_program_id:null}),q=[{title:"Unidad didáctica",key:"course"},{title:"Profesor",key:"teacher"},{title:"Estado",key:"status"},{title:"Turno",key:"shift",align:"center"},{title:"Fecha de inscripción",key:"registration-date",align:"center"},{title:"Aula virtual",key:"classroom",align:"center"},{title:"Acciones",key:"actions",align:"center"}],B=v([]),k=ee(()=>{var o;return((o=d.academicPeriod)==null?void 0:o.id)===r.value.period_id}),b=ee(()=>d.isStudent()||r.value.person_id!==null),A=()=>{p.value=!0,L.getFilters().then(o=>{g.value=o.data,g.value.periods.length>0&&(s.value=g.value.periods[0].id,d.isStudent()&&V())}).catch(o=>{F.error(o)}).finally(()=>{p.value=!1})};re(()=>{A()});const V=()=>{y.value=!0,r.value.period_id=s.value,d.isSecretary()?L.getEnrollmentForSecretary(r.value).then(o=>{B.value=o.data}).catch(o=>{F.error(o)}).finally(()=>{y.value=!1}):L.getEnrollmentForStudent({period_id:r.value.period_id}).then(o=>{B.value=o.data}).catch(o=>{F.error(o)}).finally(()=>{y.value=!1})},$=()=>{S.value=!0,_.value=[],r.value.person_id=null,T.value.period_id=s.value,L.getEnrollmentStudents(T.value).then(o=>{_.value=o.data}).catch(o=>{F.error(o)}).finally(()=>{S.value=!1})},z=o=>{if(d.isStudent())pe.push({name:"courses-student-course-id",params:{id:o},query:{tab:"content",type:k.value?"current":"archived"}});else{m.value.classroomId=o,m.value.initialTab="content";const n=_.value.find(U=>U.id===r.value.person_id);n&&(m.value.student={person_id:n.id,names:n.names}),m.value.active=!0}},R=o=>{if(d.isStudent())pe.push({name:"courses-student-course-id",params:{id:o},query:{tab:"scores",type:k.value?"current":"archived"}});else{m.value.classroomId=o,m.value.initialTab="scores";const n=_.value.find(U=>U.id===r.value.person_id);n&&(m.value.student={person_id:n.id,names:n.names}),m.value.active=!0}},M=o=>{C.value=!0,d.isSecretary()?L.downloadEnrollmentForSecretary(o,s.value,r.value.person_id).then(n=>{H(n)}).catch(n=>{F.error(n)}).finally(()=>{C.value=!1}):L.downloadEnrollmentForStudent(o,r.value.period_id).then(n=>{H(n)}).catch(n=>{F.error(n)}).finally(()=>{C.value=!1})},J=o=>{x.value=!0,d.isSecretary()?L.downloadConsolidatedForSecretary(o,s.value,r.value.person_id).then(n=>{H(n)}).catch(n=>{F.error(n)}).finally(()=>{x.value=!1}):L.downloadConsolidatedForStudent(o,r.value.period_id).then(n=>{H(n)}).catch(n=>{F.error(n)}).finally(()=>{x.value=!1})};te(s,()=>{r.value.period_id=s.value,T.value.period_id=s.value,d.isSecretary()?$():V()}),te(()=>r.value.person_id,()=>{V()}),te(()=>T.value.study_program_id,()=>{d.isSecretary()&&$()});const X=ee(()=>_.value.map(o=>({id:o.id,title:`${o.document_number}-${o.names}`}))),Y=o=>Me.formatShort(new Date(o));return(o,n)=>{const U=qe,Se=je,de=ke,Ce=xt;return i(),u("div",null,[t(p)?(i(),u("div",bt,[e(E,null,{default:l(()=>[e(h,{cols:"12"},{default:l(()=>[e(t(N),{class:"w-100",type:"image"})]),_:1}),e(h,{cols:"12"},{default:l(()=>[e(t(N),{class:"w-100 gap-2",type:"list-item-three-line,list-item-three-line,list-item-three-line,list-item-three-line,list-item-three-line"})]),_:1})]),_:1})])):(i(),u(w,{key:1},[_e(a("div",null,[e(O,null,{default:l(()=>[e(E,{class:""},{default:l(()=>[e(h,{cols:"3",class:"pl-8 pt-6"},{default:l(()=>[a("img",{src:t(We),height:"100",alt:"Bulb Light"},null,8,kt)]),_:1}),e(h,{cols:"6",class:"pt-6 px-8 pb-6 d-flex text-center justify-center align-center flex-column"},{default:l(()=>{var c;return[St,a("p",null,"Busca aquí tus matrículas realizadas de todos los periodos académicos hasta el periodo "+f((c=t(d).academicPeriod)==null?void 0:c.name)+".",1)]}),_:1}),e(h,{cols:"3",class:"d-flex justify-end align-end"},{default:l(()=>[a("img",{src:t(He),height:"140",alt:"Pencil Rocket"},null,8,Ct)]),_:1})]),_:1})]),_:1}),e(Je),e(O,{class:"mt-6 px-4 pb-6 pt-2"},{default:l(()=>[e(E,null,{default:l(()=>[e(h,{cols:"12",sm:"6",md:"4"},{default:l(()=>[e(U,{modelValue:t(s),"onUpdate:modelValue":n[0]||(n[0]=c=>ae(s)?s.value=c:null),items:t(g).periods,"item-value":"id","item-title":"name",label:"Periodo académico"},null,8,["modelValue","items"])]),_:1}),t(d).isSecretary()?(i(),u(w,{key:0},[e(h,{cols:"12",sm:"6",md:"4"},{default:l(()=>[e(U,{modelValue:t(T).study_program_id,"onUpdate:modelValue":n[1]||(n[1]=c=>t(T).study_program_id=c),items:t(g).study_programs,"item-value":"id","item-title":"name",label:"Programa de estudios"},null,8,["modelValue","items"])]),_:1}),e(h,{cols:"12",sm:"6",md:"4"},{default:l(()=>[e(Se,{modelValue:t(r).person_id,"onUpdate:modelValue":n[2]||(n[2]=c=>t(r).person_id=c),items:t(X),"item-value":"id","item-title":"title",label:"Estudiante",loading:t(S)},null,8,["modelValue","items","loading"])]),_:1})],64)):j("",!0),e(h,{cols:"12",sm:t(d).isStudent()?6:12,md:(t(d).isStudent(),6),class:"d-flex align-end gap-2"},{default:l(()=>[e(de,{text:"Descargar matrícula",loading:t(C),disabled:t(B).length===0||t(y),onDownload:M},null,8,["loading","disabled"])]),_:1},8,["sm","md"]),e(h,{cols:"12",sm:t(d).isStudent()?6:12,md:(t(d).isStudent(),6),class:"d-flex align-end gap-2"},{default:l(()=>[e(de,{text:"Descargar consolidado",variant:"outlined",loading:t(x),disabled:t(B).length===0||t(y),onDownload:J},null,8,["loading","disabled"])]),_:1},8,["sm","md"])]),_:1}),t(b)?(i(),I(E,{key:1},{default:l(()=>[e(h,{cols:"12"},{default:l(()=>[t(y)?(i(),I(Fe,{key:0,color:"primary",height:"3",indeterminate:""})):j("",!0),e(be,{id:"enrollment-table"},{default:l(()=>[a("thead",null,[a("tr",null,[(i(),u(w,null,D(q,c=>a("th",{key:c.key,class:Ie({"text-left":!c.align||c.align==="left","text-center":c.align==="center","text-right":c.align==="right"}),scope:"col"},f(c.title),3)),64))])]),a("tbody",null,[(i(!0),u(w,null,D(t(B),c=>{var ce,ue;return i(),u("tr",{key:c.id},[a("td",null,f(c.course),1),a("td",$t,f(((ce=c.teacher)==null?void 0:ce.toLowerCase())??"-"),1),a("td",wt,f(((ue=c.status)==null?void 0:ue.toLowerCase())??"-"),1),a("td",Ft,f(c.shift.toLowerCase()),1),a("td",It,f(Y(c.registration_date)),1),a("td",Et,[e(Z,{class:"text-none",text:"Ver aula",variant:"text",onClick:Ve=>z(c.id)},null,8,["onClick"])]),a("td",Pt,[e(Z,{class:"text-none",text:"Ver notas",variant:"text",onClick:Ve=>R(c.id)},null,8,["onClick"])])])}),128)),t(y)?(i(),u("tr",Dt,[a("td",{colspan:q.length,class:"text-center"}," Cargando matrículas... ",8,Tt)])):t(B).length===0?(i(),u("tr",Bt,[a("td",{colspan:q.length,class:"text-center"}," No hay matrículas registradas. ",8,zt)])):j("",!0)])]),_:1})]),_:1})]),_:1})):(i(),I(E,{key:0},{default:l(()=>[e(h,{cols:"12",class:"py-8"},{default:l(()=>[Vt]),_:1})]),_:1}))]),_:1})],512),[[fe,!t(m).active]]),t(d).isSecretary()&&t(m).active?_e((i(),I(Ce,{key:0,"classroom-id":t(m).classroomId,"initial-active-tab":t(m).initialTab,student:t(m).student,onToBack:n[3]||(n[3]=c=>t(m).active=!1)},null,8,["classroom-id","initial-active-tab","student"])),[[fe,t(m).active]]):j("",!0)],64))])}}});typeof ge=="function"&&ge(Lt);export{Lt as default};
+import {
+  d as defineComponent,
+  h,
+  l as ref,
+  J as computed,
+  G as watch,
+  cd as onMounted,
+  a3 as useUserStore,
+  eb as router,
+  L as VCard,
+  ay as VCardText,
+  W as VBtn,
+  A as VIcon,
+  aL as VProgressLinear,
+  aB as toast,
+} from "./index-8c561bc9.js";
+import { _ as AppAutocomplete } from "./AppAutocomplete.vue_vue_type_script_setup_true_lang-9b45fbe9.js";
+import { _ as AppSelect } from "./AppSelect.vue_vue_type_script_setup_true_lang-2cb5367b.js";
+import { _ as DownloadReportBtn } from "./DownloadReportBtn.vue_vue_type_script_setup_true_lang-bcab1fc2.js";
+import { B as bannerImg, P as pencilImg } from "./pencil-rocket-162a63cb.js";
+import { E as enrollService } from "./enrollments.service-344a25d7.js";
+import { S as participantsService, C as CourseItem, a as ClassroomService } from "./participants.service-0e091438.js";
+import { _ as StudentsList } from "./StudentsList.vue_vue_type_script_setup_true_lang-22a3b3a6.js";
+import { C as classroomApi } from "./classroom.service-af65ddb2.js";
+import { F as fileApi, _ as ResourceItem } from "./ResourceItem.vue_vue_type_style_index_0_lang-c7d50560.js";
+import { D as DateFormatting } from "./date-formatting-4825c390.js";
+import { V as VAlert } from "./VAlert-48fed47d.js";
+import { V as VChip } from "./VChip-14790242.js";
+import { V as VDivider } from "./VDivider-6ce12153.js";
+import { V as VExpansionPanel, a as VExpansionPanelTitle, b as VExpansionPanelText, c as VExpansionPanels } from "./VExpansionPanel-c0ab23a0.js";
+import { V as VRow, a as VCol } from "./VRow-d41af6d5.js";
+import { V as VSkeletonLoader } from "./VSkeletonLoader-879d1a83.js";
+import { V as VSpacer } from "./VSpacer-5736ebc7.js";
+import { V as VTable } from "./VTable-57bde743.js";
+import { V as VTabs, a as VTab } from "./VTabs-6536e886.js";
+import { V as VWindow, a as VWindowItem } from "./VWindowItem-45128f7c.js";
+import { b as routeBlock } from "./route-block-83d24a4e.js";
+
+const downloadBlobResponse = async (res, fallbackName) => {
+  const blobData = res?.data;
+  if (blobData instanceof Blob && blobData.type.includes("application/json")) {
+    const txt = await blobData.text();
+    const parsed = JSON.parse(txt);
+    throw new Error(parsed.message || "No se pudo generar el archivo");
+  }
+  const contentType = res?.headers?.["content-type"] || "application/octet-stream";
+  const disposition = res?.headers?.["content-disposition"] || "";
+  let filename = fallbackName;
+  const match = disposition.match(/filename\*?=(?:UTF-8'')?["']?([^;"'\n]+)["']?/i);
+  if (match && match[1]) {
+    filename = decodeURIComponent(match[1].trim());
+  }
+  const blob = blobData instanceof Blob ? blobData : new Blob([blobData], { type: contentType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+};
+
+const ClassroomInlinePanel = defineComponent({
+  __name: "CoursePanelsForStaff",
+  props: {
+    classroomId: null,
+    initialActiveTab: { default: "content" },
+    student: null,
+  },
+  emits: ["toBack"],
+  setup(props, { emit }) {
+    const activeTab = ref(props.initialActiveTab || "content");
+    const classroom = ref(null);
+    const contentLoading = ref(true);
+    const syllabus = ref(null);
+    const contentGroups = ref([]);
+    const scoresLoading = ref(false);
+    const scoresData = ref(null);
+
+    const loadClassroom = async () => {
+      try {
+        const res = await classroomApi.getClassroom(props.classroomId);
+        classroom.value = res.data;
+      } catch (err) {
+        toast.error(err);
+      }
+    };
+
+    const loadContent = async () => {
+      contentLoading.value = true;
+      try {
+        const res = await ClassroomService.getContentList(props.classroomId);
+        syllabus.value = res.data?.syllabus || null;
+        contentGroups.value = res.data?.content_groups || [];
+      } catch (err) {
+        console.error(err);
+      } finally {
+        contentLoading.value = false;
+      }
+    };
+
+    const loadScores = async () => {
+      if (!props.student?.person_id) return;
+      scoresLoading.value = true;
+      try {
+        const res = await participantsService.getStudentScoresForTeacher(props.classroomId, props.student.person_id);
+        scoresData.value = res.data;
+      } catch (err) {
+        toast.error(err);
+      } finally {
+        scoresLoading.value = false;
+      }
+    };
+
+    onMounted(() => {
+      loadClassroom();
+      loadContent();
+      loadScores();
+    });
+
+    return () =>
+      h("div", null, [
+        h("div", { class: "mb-4 d-flex justify-space-between align-center flex-wrap gap-2" }, [
+          h("div", { class: "d-flex align-center gap-2" }, [
+            h(VBtn, {
+              variant: "tonal",
+              icon: "tabler-chevron-left",
+              density: "compact",
+              rounded: "sm",
+              onClick: () => emit("toBack"),
+            }),
+            h("h2", { class: "mb-0" }, classroom.value?.course || "Cargando unidad didáctica..."),
+          ]),
+          props.student?.names
+            ? h("div", { class: "text-body-1 text-capitalize" }, `Estudiante: ${props.student.names.toLowerCase()}`)
+            : null,
+        ]),
+        h(
+          VTabs,
+          {
+            modelValue: activeTab.value,
+            "onUpdate:modelValue": (val) => (activeTab.value = val),
+            class: "v-tabs-pill",
+          },
+          {
+            default: () => [
+              h(VTab, { value: "content" }, { default: () => [h(VIcon, { size: 20, start: true, icon: "tabler-book-2" }), "Contenido"] }),
+              h(VTab, { value: "students" }, { default: () => [h(VIcon, { size: 20, start: true, icon: "tabler-users" }), "Participantes"] }),
+              h(VTab, { value: "scores" }, { default: () => [h(VIcon, { size: 20, start: true, icon: "tabler-school" }), "Calificaciones"] }),
+            ],
+          }
+        ),
+        h(
+          VWindow,
+          { modelValue: activeTab.value, class: "mt-6" },
+          {
+            default: () => [
+              h(VWindowItem, { value: "content" }, {
+                default: () =>
+                  contentLoading.value
+                    ? h(VSkeletonLoader, { type: "list-item-three-line" })
+                    : contentGroups.value.length === 0 && !syllabus.value
+                      ? h(VAlert, { type: "info", variant: "tonal" }, { default: () => "Aún no se ha agregado contenido a esta clase." })
+                      : h(VExpansionPanels, { multiple: true }, {
+                          default: () => [
+                            syllabus.value
+                              ? h(VExpansionPanel, { key: "syllabus" }, {
+                                  default: () => [
+                                    h(VExpansionPanelTitle, null, { default: () => h("h3", null, syllabus.value.title) }),
+                                    h(VExpansionPanelText, null, {
+                                      default: () =>
+                                        h(VRow, null, {
+                                          default: () =>
+                                            (syllabus.value.files || []).map((f) =>
+                                              h(VCol, { key: f.id, cols: "12", md: "4", sm: "6" }, {
+                                                default: () => h(ResourceItem, { contentResource: f, disabled: true }),
+                                              })
+                                            ),
+                                        }),
+                                    }),
+                                  ],
+                                })
+                              : null,
+                            ...contentGroups.value.map((cg) =>
+                              h(VExpansionPanel, { key: cg.id }, {
+                                default: () => [
+                                  h(VExpansionPanelTitle, null, { default: () => h("h3", null, cg.title) }),
+                                  h(VExpansionPanelText, null, {
+                                    default: () =>
+                                      (cg.contents || []).map((cItem) =>
+                                        h(CourseItem, { key: cItem.id, contentItem: cItem, contentGroupId: cg.id })
+                                      ),
+                                  }),
+                                ],
+                              })
+                            ),
+                          ],
+                        }),
+              }),
+              h(VWindowItem, { value: "students" }, {
+                default: () => h(StudentsList, { classroomId: props.classroomId }),
+              }),
+              h(VWindowItem, { value: "scores" }, {
+                default: () =>
+                  scoresLoading.value
+                    ? h(VSkeletonLoader, { type: "table" })
+                    : scoresData.value
+                      ? [
+                          h(VCard, { class: "mb-4" }, {
+                            default: () =>
+                              h(VCardText, null, {
+                                default: () =>
+                                  h("div", { class: "d-flex flex-wrap gap-4" }, [
+                                    h(VChip, { color: "info", variant: "tonal" }, { default: () => `Estado: ${scoresData.value.status || "No disponible"}` }),
+                                    h(VChip, { color: "success", variant: "tonal" }, { default: () => `Nota final: ${scoresData.value.final_note ?? "-"}` }),
+                                  ]),
+                              }),
+                          }),
+                          h(VExpansionPanels, { multiple: true }, {
+                            default: () =>
+                              (scoresData.value.content_groups || []).map((g) =>
+                                h(VExpansionPanel, { key: g.id }, {
+                                  default: () => [
+                                    h(VExpansionPanelTitle, null, { default: () => h("h3", null, g.title) }),
+                                    h(VExpansionPanelText, null, {
+                                      default: () =>
+                                        h(VTable, { density: "compact" }, {
+                                          default: () => [
+                                            h("thead", null, [
+                                              h("tr", null, [
+                                                h("th", null, "Evaluaciones"),
+                                                h("th", { class: "text-center" }, "Fecha"),
+                                                h("th", { class: "text-center" }, "Capacidad"),
+                                                h("th", { class: "text-center" }, "Puntaje"),
+                                              ]),
+                                            ]),
+                                            h(
+                                              "tbody",
+                                              null,
+                                              (g.evaluations || []).map((ev) =>
+                                                h("tr", { key: ev.id }, [
+                                                  h("td", null, ev.title),
+                                                  h("td", { class: "text-center" }, ev.date_start || ev.date || "-"),
+                                                  h("td", { class: "text-center" }, ev.evaluation_group || "-"),
+                                                  h("td", { class: "text-center font-weight-bold" }, ev.score ?? "-"),
+                                                ])
+                                              )
+                                            ),
+                                          ],
+                                        }),
+                                    }),
+                                  ],
+                                })
+                              ),
+                          }),
+                        ]
+                      : null,
+              }),
+            ],
+          }
+        ),
+      ]);
+  },
+});
+
+const EnrollmentView = defineComponent({
+  __name: "enrollment",
+  setup() {
+    const userStore = useUserStore();
+    const isStaff = computed(() => userStore.isSecretary() || userStore.isAdmin());
+
+    const activeTab = ref("period");
+    const panelState = ref({ active: false, classroomId: 0, initialTab: "content", student: null });
+
+    const filtersLoading = ref(false);
+    const studentsLoading = ref(false);
+    const listLoading = ref(false);
+    const historyLoading = ref(false);
+    const historyStudentsLoading = ref(false);
+    const downloadingTicket = ref(false);
+    const downloadingConsolidated = ref(false);
+
+    const selectedPeriodId = ref(userStore.get()?.academicPeriod?.id || null);
+    const filters = ref({ periods: [], study_programs: [], cycles: [] });
+
+    // Tab 1 (Por Periodo)
+    const students = ref([]);
+    const listParams = ref({ period_id: null, person_id: null, cycle_id: null });
+    const studentQuery = ref({ period_id: null, study_program_id: null });
+    const periodRows = ref([]);
+
+    // Tab 2 (Historial Consolidado de Matrícula)
+    const historyStudents = ref([]);
+    const historyPersonId = ref(null);
+    const consolidatedData = ref(null);
+    let historySearchTimer = null;
+
+    const isCurrentPeriod = computed(() => userStore.academicPeriod?.id === listParams.value.period_id);
+    const canViewPeriod = computed(() => userStore.isStudent() || listParams.value.person_id !== null);
+    const canViewHistory = computed(() => userStore.isStudent() || historyPersonId.value !== null);
+
+    const periodStudentItems = computed(() =>
+      students.value.map((s) => ({
+        id: s.id,
+        title: `${s.document_number ? s.document_number + " - " : ""}${s.names}`,
+      }))
+    );
+
+    const historyStudentItems = computed(() =>
+      historyStudents.value.map((s) => ({
+        id: s.id,
+        title: `${s.document_number ? s.document_number + " - " : ""}${s.names}`,
+      }))
+    );
+
+    const programSelectItems = computed(() => [
+      { id: null, name: "Todos los programas" },
+      ...(filters.value.study_programs || []),
+    ]);
+
+    const loadFilters = async () => {
+      filtersLoading.value = true;
+      try {
+        const res = await enrollService.getFilters();
+        filters.value = res.data || { periods: [], study_programs: [], cycles: [] };
+        if (filters.value.periods.length > 0) {
+          selectedPeriodId.value = filters.value.periods[0].id;
+          listParams.value.period_id = selectedPeriodId.value;
+          studentQuery.value.period_id = selectedPeriodId.value;
+          if (userStore.isStudent()) {
+            loadPeriodList();
+            loadConsolidated();
+          } else {
+            loadPeriodStudents("");
+            loadHistoryStudents("");
+          }
+        }
+      } catch (err) {
+        toast.error(err);
+      } finally {
+        filtersLoading.value = false;
+      }
+    };
+
+    const loadPeriodStudents = async (search = "") => {
+      if (!selectedPeriodId.value) return;
+      studentsLoading.value = true;
+      students.value = [];
+      try {
+        const res = await enrollService.getEnrollmentStudents({
+          period_id: selectedPeriodId.value,
+          study_program_id: studentQuery.value.study_program_id,
+          search: search || null,
+        });
+        students.value = res.data || [];
+      } catch (err) {
+        toast.error(err);
+      } finally {
+        studentsLoading.value = false;
+      }
+    };
+
+    const loadPeriodList = async () => {
+      if (!canViewPeriod.value || !selectedPeriodId.value) {
+        periodRows.value = [];
+        return;
+      }
+      listLoading.value = true;
+      listParams.value.period_id = selectedPeriodId.value;
+      try {
+        const res = isStaff.value
+          ? await enrollService.getEnrollmentForSecretary(listParams.value)
+          : await enrollService.getEnrollmentForStudent(listParams.value);
+        periodRows.value = res.data || [];
+      } catch (err) {
+        toast.error(err);
+      } finally {
+        listLoading.value = false;
+      }
+    };
+
+    const loadHistoryStudents = async (search = "") => {
+      historyStudentsLoading.value = true;
+      try {
+        const res = await enrollService.getEnrollmentStudents({
+          search: search || null,
+        });
+        historyStudents.value = res.data || [];
+      } catch (err) {
+        toast.error(err);
+      } finally {
+        historyStudentsLoading.value = false;
+      }
+    };
+
+    const loadConsolidated = async () => {
+      if (!canViewHistory.value) {
+        consolidatedData.value = null;
+        return;
+      }
+      historyLoading.value = true;
+      try {
+        const payload = isStaff.value ? { person_id: historyPersonId.value } : {};
+        const res = await enrollService.getConsolidated(payload);
+        consolidatedData.value = res.data || null;
+      } catch (err) {
+        toast.error(err);
+      } finally {
+        historyLoading.value = false;
+      }
+    };
+
+    const openCourse = (classroomId, tab) => {
+      if (userStore.isStudent()) {
+        router.push({
+          name: "courses-student-course-id",
+          params: { id: classroomId },
+          query: { tab, type: isCurrentPeriod.value ? "current" : "archived" },
+        });
+        return;
+      }
+      const st = students.value.find((s) => s.id === listParams.value.person_id);
+      panelState.value = {
+        active: true,
+        classroomId,
+        initialTab: tab,
+        student: st ? { person_id: st.id, names: st.names } : null,
+      };
+    };
+
+    const handleDownloadTicket = async (type) => {
+      if (!selectedPeriodId.value || downloadingTicket.value) return;
+      downloadingTicket.value = true;
+      try {
+        const res = isStaff.value
+          ? await enrollService.downloadEnrollmentForSecretary(
+              type,
+              selectedPeriodId.value,
+              listParams.value.person_id,
+              listParams.value.cycle_id
+            )
+          : await enrollService.downloadEnrollmentForStudent(type, selectedPeriodId.value, listParams.value.cycle_id);
+        await downloadBlobResponse(res, `boleta_de_matricula.${type}`);
+      } catch (err) {
+        toast.error(err?.message || err);
+      } finally {
+        downloadingTicket.value = false;
+      }
+    };
+
+    const handleDownloadConsolidated = async (type, overridePersonId = null) => {
+      const targetPersonId = overridePersonId ?? listParams.value.person_id;
+      if (isStaff.value && !targetPersonId) return;
+      if (downloadingConsolidated.value) return;
+      downloadingConsolidated.value = true;
+      try {
+        const res = isStaff.value
+          ? await enrollService.downloadConsolidatedForSecretary(type, selectedPeriodId.value, targetPersonId)
+          : await enrollService.downloadConsolidatedForStudent(type, selectedPeriodId.value);
+        await downloadBlobResponse(res, `historial_matriculas.${type}`);
+      } catch (err) {
+        toast.error(err?.message || err);
+      } finally {
+        downloadingConsolidated.value = false;
+      }
+    };
+
+    const onHistoryStudentSearch = (q) => {
+      if (historySearchTimer) clearTimeout(historySearchTimer);
+      historySearchTimer = setTimeout(() => {
+        loadHistoryStudents((q || "").trim());
+      }, 300);
+    };
+
+    let periodSearchTimer = null;
+    const onPeriodStudentSearch = (q) => {
+      if (studentQuery.value.study_program_id !== null) return;
+      if (periodSearchTimer) clearTimeout(periodSearchTimer);
+      periodSearchTimer = setTimeout(() => {
+        loadPeriodStudents((q || "").trim());
+      }, 300);
+    };
+
+    watch([selectedPeriodId, () => studentQuery.value.study_program_id], () => {
+      listParams.value.period_id = selectedPeriodId.value;
+      studentQuery.value.period_id = selectedPeriodId.value;
+      if (isStaff.value) {
+        listParams.value.person_id = null;
+        periodRows.value = [];
+        loadPeriodStudents("");
+      } else {
+        loadPeriodList();
+      }
+    });
+
+    watch([() => listParams.value.person_id, () => listParams.value.cycle_id], () => {
+      loadPeriodList();
+    });
+
+    watch(historyPersonId, () => {
+      loadConsolidated();
+    });
+
+    onMounted(() => {
+      loadFilters();
+    });
+
+    return () => {
+      if (filtersLoading.value) {
+        return h("div", { class: "mt-4 w-100" }, [
+          h(VRow, null, {
+            default: () => [
+              h(VCol, { cols: "12" }, { default: () => h(VSkeletonLoader, { class: "w-100", type: "image" }) }),
+              h(VCol, { cols: "12" }, { default: () => h(VSkeletonLoader, { class: "w-100", type: "table" }) }),
+            ],
+          }),
+        ]);
+      }
+
+      if (isStaff.value && panelState.value.active) {
+        return h(ClassroomInlinePanel, {
+          classroomId: panelState.value.classroomId,
+          initialActiveTab: panelState.value.initialTab,
+          student: panelState.value.student,
+          onToBack: () => (panelState.value.active = false),
+        });
+      }
+
+      return h("div", null, [
+        // Banner
+        h(VCard, null, {
+          default: () =>
+            h(VRow, null, {
+              default: () => [
+                h(VCol, { cols: "3", class: "pl-8 pt-6 d-none d-sm-flex" }, {
+                  default: () => h("img", { src: bannerImg, height: "100", alt: "Matrículas" }),
+                }),
+                h(
+                  VCol,
+                  {
+                    cols: "12",
+                    sm: "6",
+                    class: "pt-6 px-8 pb-6 d-flex text-center justify-center align-center flex-column",
+                  },
+                  {
+                    default: () => [
+                      h("h1", null, "Matrículas e Historial de Matrícula"),
+                      h(
+                        "p",
+                        { class: "mb-0" },
+                        `Consulta las matrículas por periodo académico o el historial completo de matrículas del estudiante hasta ${userStore.academicPeriod?.name || "el periodo actual"}.`
+                      ),
+                    ],
+                  }
+                ),
+                h(VCol, { cols: "3", class: "d-none d-sm-flex justify-end align-end" }, {
+                  default: () => h("img", { src: pencilImg, height: "140", alt: "Matrículas" }),
+                }),
+              ],
+            }),
+        }),
+
+        h(VSpacer, { class: "mt-6" }),
+
+        // Tabs Card
+        h(VCard, { class: "px-4 py-4 mb-4" }, {
+          default: () => [
+            h(
+              VTabs,
+              {
+                modelValue: activeTab.value,
+                "onUpdate:modelValue": (val) => (activeTab.value = val),
+                class: "v-tabs-pill mb-4",
+              },
+              {
+                default: () => [
+                  h(VTab, { value: "period" }, { default: () => "1. Matrícula por Periodo (Boleta)" }),
+                  h(VTab, { value: "history" }, { default: () => "2. Historial de Matrícula (Consolidado)" }),
+                ],
+              }
+            ),
+
+            activeTab.value === "period"
+              ? // TAB 1: POR PERIODO
+                [
+                  h(VRow, { dense: true, align: "end" }, {
+                    default: () => [
+                      h(VCol, { cols: "12", sm: "6", md: isStaff.value ? "2" : "4" }, {
+                        default: () =>
+                          h(AppSelect, {
+                            modelValue: selectedPeriodId.value,
+                            "onUpdate:modelValue": (val) => (selectedPeriodId.value = val),
+                            items: filters.value.periods,
+                            itemValue: "id",
+                            itemTitle: "name",
+                            label: "Periodo académico",
+                            hideDetails: true,
+                          }),
+                      }),
+                      isStaff.value
+                        ? [
+                            h(VCol, { cols: "12", sm: "6", md: "4" }, {
+                              default: () =>
+                                h(AppSelect, {
+                                  modelValue: studentQuery.value.study_program_id,
+                                  "onUpdate:modelValue": (val) => (studentQuery.value.study_program_id = val ?? null),
+                                  items: programSelectItems.value,
+                                  itemValue: "id",
+                                  itemTitle: "name",
+                                  label: "Programa de estudios",
+                                  clearable: true,
+                                  hideDetails: true,
+                                }),
+                            }),
+                            h(VCol, { cols: "12", sm: "6", md: "4" }, {
+                              default: () =>
+                                h(AppAutocomplete, {
+                                  modelValue: listParams.value.person_id,
+                                  "onUpdate:modelValue": (val) => (listParams.value.person_id = val ?? null),
+                                  "onUpdate:search": onPeriodStudentSearch,
+                                  noFilter: studentQuery.value.study_program_id === null,
+                                  items: periodStudentItems.value,
+                                  itemValue: "id",
+                                  itemTitle: "title",
+                                  label: "Estudiante",
+                                  placeholder: "DNI o apellidos...",
+                                  loading: studentsLoading.value,
+                                  clearable: true,
+                                  hideDetails: true,
+                                }),
+                            }),
+                          ]
+                        : null,
+                      h(VCol, { cols: "12", sm: "6", md: isStaff.value ? "2" : "4" }, {
+                        default: () =>
+                          h(AppSelect, {
+                            modelValue: listParams.value.cycle_id,
+                            "onUpdate:modelValue": (val) => (listParams.value.cycle_id = val ?? null),
+                            items: filters.value.cycles,
+                            itemValue: "id",
+                            itemTitle: "name",
+                            label: "Semestre / Ciclo",
+                            clearable: true,
+                            hideDetails: true,
+                          }),
+                      }),
+                    ],
+                  }),
+                  h(VRow, { dense: true, class: "mt-3" }, {
+                    default: () => [
+                      h(VCol, { cols: "12", sm: "6", md: "3" }, {
+                        default: () =>
+                          h(DownloadReportBtn, {
+                            text: "Descargar matrícula",
+                            loading: downloadingTicket.value,
+                            disabled: periodRows.value.length === 0 || listLoading.value,
+                            onDownload: handleDownloadTicket,
+                          }),
+                      }),
+                      h(VCol, { cols: "12", sm: "6", md: "3" }, {
+                        default: () =>
+                          h(DownloadReportBtn, {
+                            text: "Descargar historial",
+                            variant: "outlined",
+                            loading: downloadingConsolidated.value,
+                            disabled: !canViewPeriod.value || listLoading.value,
+                            onDownload: (t) => handleDownloadConsolidated(t, listParams.value.person_id),
+                          }),
+                      }),
+                    ],
+                  }),
+                  h(VDivider, { class: "my-4" }),
+                  !canViewPeriod.value
+                    ? h("p", { class: "mb-0 text-center py-6 text-medium-emphasis" }, "Por favor, seleccione un estudiante para visualizar su matrícula en el periodo.")
+                    : [
+                        listLoading.value ? h(VProgressLinear, { color: "primary", height: "3", indeterminate: true }) : null,
+                        h(VTable, { class: "qm-table" }, {
+                          default: () => [
+                            h("thead", null, [
+                              h("tr", null, [
+                                h("th", null, "Curso"),
+                                h("th", null, "Profesor"),
+                                h("th", null, "Estado"),
+                                h("th", { class: "text-center" }, "Turno"),
+                                h("th", { class: "text-center" }, "Fecha de inscripción"),
+                                h("th", { class: "text-center" }, "Aula virtual"),
+                                h("th", { class: "text-center" }, "Notas"),
+                              ]),
+                            ]),
+                            h("tbody", null, [
+                              ...periodRows.value.map((c) =>
+                                h("tr", { key: c.id }, [
+                                  h("td", { class: "font-weight-medium" }, c.course),
+                                  h("td", { class: "text-capitalize" }, c.teacher ? c.teacher.toLowerCase() : "-"),
+                                  h("td", { class: "text-capitalize" }, c.status ? c.status.toLowerCase() : "-"),
+                                  h("td", { class: "text-capitalize text-center" }, c.shift ? c.shift.toLowerCase() : "-"),
+                                  h("td", { class: "text-center" }, c.registration_date ? DateFormatting.formatShort(new Date(c.registration_date)) : "-"),
+                                  h("td", { class: "text-center" }, [
+                                    h(VBtn, { class: "text-none", text: "Ver aula", variant: "text", onClick: () => openCourse(c.id, "content") }),
+                                  ]),
+                                  h("td", { class: "text-center" }, [
+                                    h(VBtn, { class: "text-none", text: "Ver notas", variant: "text", onClick: () => openCourse(c.id, "scores") }),
+                                  ]),
+                                ])
+                              ),
+                              periodRows.value.length === 0 && !listLoading.value
+                                ? h("tr", null, [
+                                    h("td", { colspan: "7", class: "text-center py-6 text-medium-emphasis" }, "No hay matrículas registradas en este periodo."),
+                                  ])
+                                : null,
+                            ]),
+                          ],
+                        }),
+                      ],
+                ]
+              : // TAB 2: HISTORIAL CONSOLIDADO DE MATRICULA
+                [
+                  h(VRow, { dense: true, align: "end" }, {
+                    default: () => [
+                      isStaff.value
+                        ? h(VCol, { cols: "12", md: "6" }, {
+                            default: () =>
+                              h(AppAutocomplete, {
+                                modelValue: historyPersonId.value,
+                                "onUpdate:modelValue": (val) => (historyPersonId.value = val ?? null),
+                                "onUpdate:search": onHistoryStudentSearch,
+                                noFilter: true,
+                                items: historyStudentItems.value,
+                                itemValue: "id",
+                                itemTitle: "title",
+                                label: "Buscar estudiante (DNI o Apellidos y Nombres)",
+                                placeholder: "Ej: 73370617 o LOPEZ...",
+                                loading: historyStudentsLoading.value,
+                                clearable: true,
+                                hideDetails: true,
+                              }),
+                          })
+                        : null,
+                      h(VCol, { cols: "12", md: isStaff.value ? "6" : "12", class: "d-flex justify-md-end gap-2" }, {
+                        default: () => [
+                          h(DownloadReportBtn, {
+                            text: "Descargar Historial de Matrícula",
+                            loading: downloadingConsolidated.value,
+                            disabled: !consolidatedData.value || (consolidatedData.value.history?.length || 0) === 0,
+                            onDownload: (t) => handleDownloadConsolidated(t, historyPersonId.value),
+                          }),
+                        ],
+                      }),
+                    ],
+                  }),
+                  h(VDivider, { class: "my-4" }),
+                  !canViewHistory.value
+                    ? h("p", { class: "mb-0 text-center py-6 text-medium-emphasis" }, "Busca y selecciona un estudiante para ver su historial completo de matrículas en todos los periodos.")
+                    : historyLoading.value
+                      ? h(VSkeletonLoader, { type: "table" })
+                      : consolidatedData.value
+                        ? [
+                            h("div", { class: "d-flex flex-wrap justify-space-between align-center gap-2 mb-4" }, [
+                              h("div", null, [
+                                h("div", { class: "text-h6 font-weight-bold" }, consolidatedData.value.person.names),
+                                h("div", { class: "text-body-2 text-medium-emphasis" }, `DNI: ${consolidatedData.value.person.document_number}`),
+                              ]),
+                              h(VChip, { color: "primary", variant: "tonal" }, {
+                                default: () => `Total matrículas: ${consolidatedData.value.history.length}`,
+                              }),
+                            ]),
+                            consolidatedData.value.history.length === 0
+                              ? h(VAlert, { type: "info", variant: "tonal" }, { default: () => "El estudiante no tiene matrículas registradas." })
+                              : h(VExpansionPanels, { multiple: true }, {
+                                  default: () =>
+                                    consolidatedData.value.history.map((item) =>
+                                      h(VExpansionPanel, { key: item.id }, {
+                                        default: () => [
+                                          h(VExpansionPanelTitle, null, {
+                                            default: () =>
+                                              h("div", { class: "d-flex flex-wrap align-center justify-space-between w-100 pe-4 gap-2" }, [
+                                                h("div", null, [
+                                                  h("span", { class: "font-weight-bold text-primary me-2" }, `Periodo ${item.period}`),
+                                                  h("span", { class: "text-body-2" }, `${item.study_program} · Ciclo ${item.cycle}`),
+                                                ]),
+                                                h("div", { class: "d-flex flex-wrap gap-2" }, [
+                                                  h(VChip, { size: "x-small", color: item.status === "ACTIVO" ? "success" : "warning", variant: "tonal" }, { default: () => item.status }),
+                                                  h(VChip, { size: "x-small", color: "info", variant: "tonal" }, { default: () => `${item.total_courses} curso(s)` }),
+                                                  h(VChip, { size: "x-small", color: "secondary", variant: "tonal" }, { default: () => `Reg: ${item.registration_date_formatted}` }),
+                                                ]),
+                                              ]),
+                                          }),
+                                          h(VExpansionPanelText, null, {
+                                            default: () =>
+                                              (item.courses || []).length === 0
+                                                ? h("div", { class: "text-caption text-medium-emphasis" }, "Sin unidades didácticas asociadas en este periodo.")
+                                                : h(VTable, { density: "compact", class: "qm-table" }, {
+                                                    default: () => [
+                                                      h("thead", null, [
+                                                        h("tr", null, [
+                                                          h("th", null, "#"),
+                                                          h("th", null, "Unidad Didáctica"),
+                                                          h("th", { class: "text-center" }, "Ciclo / Turno / Sec."),
+                                                          h("th", null, "Docente"),
+                                                        ]),
+                                                      ]),
+                                                      h(
+                                                        "tbody",
+                                                        null,
+                                                        item.courses.map((c, idx) =>
+                                                          h("tr", { key: c.classroom_id }, [
+                                                            h("td", null, idx + 1),
+                                                            h("td", { class: "font-weight-medium" }, c.course),
+                                                            h("td", { class: "text-center text-caption" }, `Ciclo ${c.cycle} · ${c.shift} · Sec. ${c.section}`),
+                                                            h("td", null, c.teacher),
+                                                          ])
+                                                        )
+                                                      ),
+                                                    ],
+                                                  }),
+                                          }),
+                                        ],
+                                      })
+                                    ),
+                                }),
+                          ]
+                        : null,
+                ],
+          ],
+        }),
+      ]);
+    };
+  },
+});
+
+typeof routeBlock === "function" && routeBlock(EnrollmentView);
+
+export { EnrollmentView as default };

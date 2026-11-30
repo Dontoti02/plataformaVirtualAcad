@@ -51,7 +51,6 @@ class ScheduleRepository
     public static function filtersByExport(Request $request)
     {
         ScheduleHelper::validateFiltersByExportRequest($request);
-        StudyProgramHelper::validateStudyProgramAccess((int) $request->study_program_id);
 
         $roles = Rol::select()
             ->whereIn('id', [RolTenant::TEACHER, RolTenant::STUDENT])
@@ -90,17 +89,13 @@ class ScheduleRepository
         $session = SessionManager::get();
 
         $user = User::find($session->id);
-        $is_secretary = in_array($user->rol_id, [RolTenant::SECRETARY, RolTenant::ADMINISTRADOR, RolTenant::DIRECTOR_GENERAL, RolTenant::JEFE_UNIDAD_ACADEMICA, RolTenant::COORDINADOR_ACADEMICO]);
+        $is_secretary = in_array($user->rol_id, [RolTenant::SECRETARY, RolTenant::ADMINISTRADOR]);
         $is_teacher = $user->rol_id ==  RolTenant::TEACHER;
         $is_student = $user->rol_id ==  RolTenant::STUDENT;
 
         ScheduleHelper::validateListRequest($request, $is_secretary);
 
-        if ($is_secretary) {
-            StudyProgramHelper::validateStudyProgramAccess((int) $request->study_program_id, $user);
-        }
-
-        $classrooms = Classroom::select([
+        $select = [
             'classroom.id',
             'course.id as course_id',
             'course.name as course_name',
@@ -110,11 +105,24 @@ class ScheduleRepository
             'section.name as section_name',
             'person.id as teacher_id',
             'person.names as teacher_name',
-        ])
+        ];
+
+        if ($is_teacher) {
+            $select[] = 'study_program.id as study_program_id';
+            $select[] = 'study_program.name as study_program_name';
+            $select[] = 'shift.id as shift_id';
+            $select[] = 'shift.name as shift_name';
+        }
+
+        $classrooms = Classroom::select($select)
             ->join('schedule', 'classroom.id', 'schedule.classroom_id')
             ->join('course', 'classroom.course_id', 'course.id')
             ->join('cycle', 'course.cycle_id', 'cycle.id')
             ->join('section', 'classroom.section_id', 'section.id')
+            ->when($is_teacher, function ($query) {
+                $query->leftJoin('study_program', 'course.study_program_id', 'study_program.id')
+                    ->leftJoin('shift', 'classroom.shift_id', 'shift.id');
+            })
             ->where('classroom.period_id', $request->period_id)
             ->when($is_secretary, function ($query) use ($request) {
                 $query->leftJoin('teacher', 'classroom.id', 'teacher.classroom_id')
@@ -139,6 +147,7 @@ class ScheduleRepository
         $result = [];
         foreach ($classrooms as $classroom) {
 
+            $add = [];
             $add['id'] = $classroom->id;
             $add['course'] = [
                 'id' => $classroom->course_id,
@@ -156,6 +165,17 @@ class ScheduleRepository
                 'id' => $classroom->teacher_id,
                 'name' => $classroom->teacher_name,
             ] : null;
+
+            if ($is_teacher) {
+                $add['study_program'] = $classroom->study_program_id ? [
+                    'id' => $classroom->study_program_id,
+                    'name' => $classroom->study_program_name,
+                ] : null;
+                $add['shift'] = $classroom->shift_id ? [
+                    'id' => $classroom->shift_id,
+                    'name' => $classroom->shift_name,
+                ] : null;
+            }
 
             $days = Schedule::select([
                 'id',
@@ -190,7 +210,6 @@ class ScheduleRepository
     public static function listClassrooms(Request $request)
     {
         ScheduleHelper::validateListClassroomsRequest($request);
-        StudyProgramHelper::validateStudyProgramAccess((int) $request->study_program_id);
 
         $hours = SystemConfigurationHelper::getStudyHours();
         $shift_one = Shifts::ONE;
@@ -234,7 +253,6 @@ class ScheduleRepository
     public static function listClassroomsExisting(Request $request)
     {
         ScheduleHelper::validateListClassroomsRequest($request);
-        StudyProgramHelper::validateStudyProgramAccess((int) $request->study_program_id);
 
         $hours = SystemConfigurationHelper::getStudyHours();
         $shift_one = Shifts::ONE;
@@ -303,7 +321,6 @@ class ScheduleRepository
         RolHelper::validateSecretaryOrAdminAccess();
 
         ScheduleHelper::validateRequest($request);
-        StudyProgramHelper::validateClassroomAccess((int) $request->classroom_id);
 
         $classroom = Classroom::find($request->classroom_id);
 
@@ -340,7 +357,6 @@ class ScheduleRepository
 
         $schedule = Schedule::byKey('id', $id);
         $classroom = $schedule->classroom;
-        StudyProgramHelper::validateClassroomAccess((int) $classroom->id);
 
         // Validar que periodo sea el actual
         PeriodHelper::validateByClassroom($classroom->id);
@@ -371,7 +387,6 @@ class ScheduleRepository
         RolHelper::validateSecretaryOrAdminAccess();
 
         $schedule = Schedule::byKey('id', $id);
-        StudyProgramHelper::validateClassroomAccess((int) $schedule->classroom_id);
 
         // Validar que periodo sea el actual
         PeriodHelper::validateByClassroom($schedule->classroom_id);
@@ -386,7 +401,6 @@ class ScheduleRepository
         RolHelper::validateSecretaryOrAdminAccess();
 
         ScheduleHelper::validateAssignTeacherRequest($request);
-        StudyProgramHelper::validateClassroomAccess((int) $request->classroom_id);
 
         $classroom = Classroom::find($request->classroom_id);
 
@@ -421,9 +435,10 @@ class ScheduleRepository
         $session = SessionManager::get();
 
         $user = User::find($session->id);
-        $is_secretary = in_array($user->rol_id, [RolTenant::SECRETARY, RolTenant::ADMINISTRADOR, RolTenant::DIRECTOR_GENERAL, RolTenant::JEFE_UNIDAD_ACADEMICA, RolTenant::COORDINADOR_ACADEMICO]);
+        $is_secretary = in_array($user->rol_id, [RolTenant::SECRETARY, RolTenant::ADMINISTRADOR]);
         $is_teacher = $user->rol_id ==  RolTenant::TEACHER;
         $is_student = $user->rol_id ==  RolTenant::STUDENT;
+        $is_logged_teacher = $is_teacher;
 
         $person_id = $user->person_id;
 
@@ -436,10 +451,6 @@ class ScheduleRepository
             $is_student = $request->rol_id == RolTenant::STUDENT;
 
             $person_id = $request->person_id;
-
-            if ($is_student) {
-                StudyProgramHelper::validateStudentPersonAccess((int) $person_id, $user);
-            }
         }
 
         $rol = $is_teacher ? 'DOCENTE' : 'ALUMNO';
@@ -448,25 +459,34 @@ class ScheduleRepository
         $person = $person->document_number . ' - ' . $person->names;
 
         if ($is_student) {
-            $studentQuery = Student::select()
+            $student = Student::select()
                 ->where('period_id', $request->period_id)
-                ->where('person_id', $person_id);
-            StudyProgramHelper::scopeQueryByStudyProgram($studentQuery, 'student.study_program_id', $user);
-            $student = $studentQuery->first();
-            $studyProgram = $student ? StudyProgram::byKey('id', $student->study_program_id)->name : null;
+                ->where('person_id', $person_id)
+                ->first();
+            $studyProgram = StudyProgram::byKey('id', $student->study_program_id)->name;
         } else {
             $studyProgram = null;
         }
 
-        $selectQuery = Classroom::select([
+        $exportSelect = [
             'classroom.id',
             'course.name as course',
             'section.name as section',
             'person.names as teacher',
-        ])
+        ];
+        if ($is_logged_teacher) {
+            $exportSelect[] = 'study_program.name as study_program';
+            $exportSelect[] = 'cycle.name as cycle';
+        }
+
+        $select = Classroom::select($exportSelect)
             ->join('schedule', 'classroom.id', 'schedule.classroom_id')
             ->join('course', 'classroom.course_id', 'course.id')
             ->join('section', 'classroom.section_id', 'section.id')
+            ->when($is_logged_teacher, function ($query) {
+                $query->leftJoin('study_program', 'course.study_program_id', 'study_program.id')
+                    ->leftJoin('cycle', 'course.cycle_id', 'cycle.id');
+            })
             ->where('classroom.period_id', $request->period_id)
             ->when($is_teacher, function ($query) use ($person_id) {
                 $query->join('teacher', 'classroom.id', 'teacher.classroom_id')
@@ -478,21 +498,23 @@ class ScheduleRepository
                     ->leftJoin('person', 'teacher.person_id', 'person.id')
                     ->join('participant', 'classroom.id', 'participant.classroom_id')
                     ->where('participant.person_id', $person_id);
-            });
-
-        StudyProgramHelper::scopeQueryByStudyProgram($selectQuery, 'course.study_program_id', $user);
-
-        $select = $selectQuery
+            })
             ->distinct()
             ->get();
 
         $selectMap = [];
         foreach ($select as $item) {
 
+            $add = [];
             $add['id'] = $item->id;
 
             $add['name'] = $item->course;
-            $add['name'] .= '<br>Sección ' . $item->section;
+            if ($is_logged_teacher && !empty($item->study_program)) {
+                $add['name'] .= '<br><strong style="font-size:8.5pt;">' . e($item->study_program) . '</strong>';
+                $add['name'] .= '<br>Ciclo ' . e($item->cycle ?? '-') . ' · Sección ' . e($item->section);
+            } else {
+                $add['name'] .= '<br>Sección ' . $item->section;
+            }
             $add['name'] .= $is_student && $item->teacher ? '<br>Profesor: ' . ucwords(strtolower($item->teacher)) : '';
 
             $days = Schedule::select([

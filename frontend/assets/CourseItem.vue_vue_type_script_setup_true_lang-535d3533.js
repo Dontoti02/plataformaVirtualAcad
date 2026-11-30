@@ -1,1 +1,322 @@
-import{d as j,a3 as T,l as C,o as l,b as i,w as t,n,a6 as b,s as r,a7 as E,q as s,bw as I,W as c,B as g,M,I as d,y,c as $,F as U,L as W,aB as h}from"./index-8c561bc9.js";import{C as S}from"./classroom.service-af65ddb2.js";import{l as B}from"./laptop-girl-c0871a8e.js";import{V as x}from"./VChip-14790242.js";import{V as A,a as k}from"./VRow-d41af6d5.js";const D={class:"d-flex",style:{height:"100%","min-height":"200px","max-height":"250px"},cover:""},G={class:"d-flex align-center justify-center fill-height"},L={class:"d-flex align-center justify-space-between"},P={class:"my-3"},R={key:0,class:"mb-0"},X=j({__name:"CourseItem",props:{course:null,type:null},emits:["toggleFavorite","imageChanged"],setup(e,{emit:V}){const w=e,u=T(),m=C(!1),f=C(!1),p=C(null),z=()=>{m.value=!0,S.toggleFavorite(w.course.id).then(o=>{o.success&&V("toggleFavorite")}).catch(o=>{h.error(o)}).finally(()=>{m.value=!1})},F=()=>{p.value&&p.value.click()},q=o=>{if(o.target.files.length>0){const a=o.target.files[0];if(!a.type.startsWith("image/")){h.error(`El archivo ${a.name} no es una imagen válida`);return}const N=2*1024*1024;if(a.size>N){h.error(`El archivo ${a.name} excede el tamaño máximo permitido de 2 MB`);return}f.value=!0,S.uploadImage({classroom_id:w.course.id,file:a}).then(v=>{V("imageChanged",v.data)}).catch(v=>{h.error(v)}).finally(()=>{f.value=!1})}};return(o,a)=>(l(),i(W,{border:"",elevation:0,class:"px-2 py-2 h-100 d-flex flex-column"},{default:t(()=>[n("div",D,[e.course.image!==null?(l(),i(b,{key:0,src:r(E).getUrlImage(e.course.image),alt:"Course image",class:"rounded"},{placeholder:t(()=>[n("div",G,[s(I,{indeterminate:""})])]),error:t(()=>[s(x,{color:"primary",class:"w-100 rounded d-flex align-center justify-center fill-height mb-3 pt-4"},{default:t(()=>[s(b,{src:r(B),alt:"Card girl image",width:"140",style:{"z-index":"2"}},null,8,["src"])]),_:1})]),_:1},8,["src"])):(l(),i(x,{key:1,color:"primary",class:"w-100 rounded d-flex align-center justify-center fill-height mb-3 pt-4"},{default:t(()=>[s(b,{src:r(B),alt:"Card girl image",style:{"z-index":"2"},width:"140"},null,8,["src"])]),_:1})),r(u).isStudent()&&!r(m)?(l(),i(c,{key:2,style:{position:"absolute",top:"0",right:"0"},class:"mt-2 mr-2",color:"primary",icon:e.course.is_favorite?"tabler-star-filled":"tabler-star",variant:"text",density:"comfortable",size:"large",onClick:z},null,8,["icon"])):g("",!0),r(u).isTeacher()&&!r(f)?(l(),i(c,{key:3,style:{position:"absolute",top:"0",right:"0"},class:"mt-2 mr-2",color:"white",icon:"tabler-photo-edit",density:"comfortable",size:"large",onClick:F})):g("",!0),n("input",{ref_key:"fileInput",ref:p,type:"file",style:{display:"none"},onChange:q},null,544),r(m)||r(f)?(l(),i(I,{key:4,style:{position:"absolute",top:"0",right:"0"},class:"mt-5 mr-5",density:"comfortable",indeterminate:"",size:"20",width:"3"})):g("",!0)]),s(M,{class:"px-4 pb-2"},{default:t(()=>[n("div",L,[s(x,{color:"primary",label:""},{default:t(()=>[d(" Ciclo "+y(e.course.cycle),1)]),_:1}),s(c,{style:{height:"auto"},class:"px-0 py-0","append-icon":"tabler-users-plus",variant:"text",onClick:a[0]||(a[0]=()=>o.$router.push({path:r(u).isStudent()?`/courses/student-course/${e.course.id}`:`/courses/teacher-course/${e.course.id}`,query:{tab:"students",type:e.type}}))},{default:t(()=>[d(y(e.course.students),1)]),_:1})]),n("div",P,[n("h4",null,y(e.course.course),1),r(u).isStudent()?(l(),$("p",R," Tutor: "+y(e.course.teacher??"No asignado"),1)):g("",!0)]),s(A,{class:"mb-1"},{default:t(()=>[r(u).isStudent()?(l(),$(U,{key:0},[s(k,{cols:"6"},{default:t(()=>[s(c,{color:"primary",variant:"outlined",width:"100%",onClick:a[1]||(a[1]=()=>o.$router.push({path:`/courses/student-course/${e.course.id}`,query:{tab:"scores",type:e.type}}))},{default:t(()=>[d(" Calificaciones ")]),_:1})]),_:1}),s(k,{cols:"6"},{default:t(()=>[s(c,{color:"primary",variant:"flat",width:"100%",onClick:a[2]||(a[2]=()=>o.$router.push({path:`/courses/student-course/${e.course.id}`,query:{tab:"content",type:e.type}}))},{default:t(()=>[d(" Ver contenido ")]),_:1})]),_:1})],64)):(l(),i(k,{key:1,cols:"12"},{default:t(()=>[s(c,{color:"primary",variant:"flat",width:"100%",onClick:a[3]||(a[3]=()=>o.$router.push({path:`/courses/teacher-course/${e.course.id}`,query:{tab:"content",type:e.type}}))},{default:t(()=>[d(" Administrar unidad didáctica ")]),_:1})]),_:1}))]),_:1})]),_:1})]),_:1}))}});export{X as _};
+import {
+  d as defineComponent,
+  a3 as useUserStore,
+  l as ref,
+  h,
+  a6 as VImg,
+  a7 as fileUtils,
+  bw as VProgressCircular,
+  W as VBtn,
+  M as VCardText,
+  L as VCard,
+  aB as toast,
+} from "./index-8c561bc9.js";
+import { C as ClassroomService } from "./classroom.service-af65ddb2.js";
+import { l as laptopGirl } from "./laptop-girl-c0871a8e.js";
+import { V as VChip } from "./VChip-14790242.js";
+import { V as VRow, a as VCol } from "./VRow-d41af6d5.js";
+import {
+  renderCareerBanner,
+  formatShiftLabel,
+} from "./teacher-career-badge.js";
+
+const CourseItem = defineComponent({
+  __name: "CourseItem",
+  props: {
+    course: null,
+    type: null,
+  },
+  emits: ["toggleFavorite", "imageChanged"],
+  setup(props, { emit }) {
+    const userStore = useUserStore();
+    const togglingFavorite = ref(false);
+    const uploadingImage = ref(false);
+    const fileInput = ref(null);
+
+    const handleToggleFavorite = () => {
+      togglingFavorite.value = true;
+      ClassroomService.toggleFavorite(props.course.id)
+        .then((res) => {
+          if (res.success) emit("toggleFavorite");
+        })
+        .catch((err) => {
+          toast.error(err);
+        })
+        .finally(() => {
+          togglingFavorite.value = false;
+        });
+    };
+
+    const handlePickImage = () => {
+      if (fileInput.value) fileInput.value.click();
+    };
+
+    const handleFileChange = (event) => {
+      if (event.target.files.length > 0) {
+        const file = event.target.files[0];
+        if (!file.type.startsWith("image/")) {
+          toast.error(`El archivo ${file.name} no es una imagen válida`);
+          return;
+        }
+        const maxSize = 2 * 1024 * 1024;
+        if (file.size > maxSize) {
+          toast.error(`El archivo ${file.name} excede el tamaño máximo permitido de 2 MB`);
+          return;
+        }
+        uploadingImage.value = true;
+        ClassroomService.uploadImage({
+          classroom_id: props.course.id,
+          file,
+        })
+          .then((res) => {
+            emit("imageChanged", res.data);
+          })
+          .catch((err) => {
+            toast.error(err);
+          })
+          .finally(() => {
+            uploadingImage.value = false;
+          });
+      }
+    };
+
+    return (ctx) => {
+      const isTeacher = userStore.isTeacher();
+      const isStudent = userStore.isStudent();
+      const course = props.course || {};
+      const shiftText = formatShiftLabel(course.shift);
+
+      return h(
+        VCard,
+        { border: "", elevation: 0, class: "px-2 py-2 h-100 d-flex flex-column" },
+        {
+          default: () => [
+            h(
+              "div",
+              {
+                class: "d-flex",
+                style: {
+                  height: "100%",
+                  "min-height": "200px",
+                  "max-height": "250px",
+                },
+                cover: "",
+              },
+              [
+                course.image !== null && course.image !== undefined
+                  ? h(
+                      VImg,
+                      {
+                        src: fileUtils.getUrlImage(course.image),
+                        alt: "Course image",
+                        class: "rounded",
+                      },
+                      {
+                        placeholder: () =>
+                          h("div", { class: "d-flex align-center justify-center fill-height" }, [
+                            h(VProgressCircular, { indeterminate: "" }),
+                          ]),
+                        error: () =>
+                          h(
+                            VChip,
+                            {
+                              color: "primary",
+                              class: "w-100 rounded d-flex align-center justify-center fill-height mb-3 pt-4",
+                            },
+                            {
+                              default: () =>
+                                h(VImg, {
+                                  src: laptopGirl,
+                                  alt: "Card girl image",
+                                  width: "140",
+                                  style: { "z-index": "2" },
+                                }),
+                            }
+                          ),
+                      }
+                    )
+                  : h(
+                      VChip,
+                      {
+                        color: "primary",
+                        class: "w-100 rounded d-flex align-center justify-center fill-height mb-3 pt-4",
+                      },
+                      {
+                        default: () =>
+                          h(VImg, {
+                            src: laptopGirl,
+                            alt: "Card girl image",
+                            style: { "z-index": "2" },
+                            width: "140",
+                          }),
+                      }
+                    ),
+                isStudent && !togglingFavorite.value
+                  ? h(VBtn, {
+                      style: { position: "absolute", top: "0", right: "0" },
+                      class: "mt-2 mr-2",
+                      color: "primary",
+                      icon: course.is_favorite ? "tabler-star-filled" : "tabler-star",
+                      variant: "text",
+                      density: "comfortable",
+                      size: "large",
+                      onClick: handleToggleFavorite,
+                    })
+                  : null,
+                isTeacher && !uploadingImage.value
+                  ? h(VBtn, {
+                      style: { position: "absolute", top: "0", right: "0" },
+                      class: "mt-2 mr-2",
+                      color: "white",
+                      icon: "tabler-photo-edit",
+                      density: "comfortable",
+                      size: "large",
+                      onClick: handlePickImage,
+                    })
+                  : null,
+                h("input", {
+                  ref: fileInput,
+                  type: "file",
+                  style: { display: "none" },
+                  onChange: handleFileChange,
+                }),
+                togglingFavorite.value || uploadingImage.value
+                  ? h(VProgressCircular, {
+                      style: { position: "absolute", top: "0", right: "0" },
+                      class: "mt-5 mr-5",
+                      density: "comfortable",
+                      indeterminate: "",
+                      size: "20",
+                      width: "3",
+                    })
+                  : null,
+              ]
+            ),
+            h(
+              VCardText,
+              { class: isTeacher ? "px-4 pb-2 d-flex flex-column flex-grow-1" : "px-4 pb-2" },
+              {
+                default: () => [
+                  h("div", { class: "d-flex align-center justify-space-between flex-wrap gap-1" }, [
+                    h("div", { class: "d-flex align-center flex-wrap gap-1" }, [
+                      h(
+                        VChip,
+                        { color: "primary", label: "", size: isTeacher ? "small" : undefined },
+                        { default: () => ` Ciclo ${course.cycle} ` }
+                      ),
+                      isTeacher && course.section
+                        ? h(
+                            VChip,
+                            { color: "secondary", variant: "tonal", label: "", size: "small" },
+                            { default: () => `Sec. ${course.section}` }
+                          )
+                        : null,
+                      isTeacher && shiftText
+                        ? h(
+                            VChip,
+                            { color: "info", variant: "tonal", label: "", size: "small" },
+                            { default: () => shiftText }
+                          )
+                        : null,
+                    ]),
+                    h(
+                      VBtn,
+                      {
+                        style: { height: "auto" },
+                        class: "px-0 py-0",
+                        "append-icon": "tabler-users-plus",
+                        variant: "text",
+                        onClick: () =>
+                          ctx.$router.push({
+                            path: isStudent
+                              ? `/courses/student-course/${course.id}`
+                              : `/courses/teacher-course/${course.id}`,
+                            query: { tab: "students", type: props.type },
+                          }),
+                      },
+                      { default: () => String(course.students ?? 0) }
+                    ),
+                  ]),
+                  isTeacher && course.study_program
+                    ? h("div", { class: "mt-3" }, [
+                        renderCareerBanner(course.study_program, course.study_program_id),
+                      ])
+                    : null,
+                  h("div", { class: isTeacher ? "mt-3 mb-4" : "my-3" }, [
+                    h("h4", null, course.course),
+                    isStudent
+                      ? h("p", { class: "mb-0" }, ` Tutor: ${course.teacher ?? "No asignado"}`)
+                      : null,
+                  ]),
+                  h(
+                    VRow,
+                    { class: isTeacher ? "mb-1 mt-auto" : "mb-1", style: isTeacher ? { flex: "0 0 auto" } : undefined },
+                    {
+                      default: () =>
+                        isStudent
+                          ? [
+                              h(VCol, { cols: "6" }, {
+                                default: () =>
+                                  h(
+                                    VBtn,
+                                    {
+                                      color: "primary",
+                                      variant: "outlined",
+                                      width: "100%",
+                                      onClick: () =>
+                                        ctx.$router.push({
+                                          path: `/courses/student-course/${course.id}`,
+                                          query: { tab: "scores", type: props.type },
+                                        }),
+                                    },
+                                    { default: () => " Calificaciones " }
+                                  ),
+                              }),
+                              h(VCol, { cols: "6" }, {
+                                default: () =>
+                                  h(
+                                    VBtn,
+                                    {
+                                      color: "primary",
+                                      variant: "flat",
+                                      width: "100%",
+                                      onClick: () =>
+                                        ctx.$router.push({
+                                          path: `/courses/student-course/${course.id}`,
+                                          query: { tab: "content", type: props.type },
+                                        }),
+                                    },
+                                    { default: () => " Ver contenido " }
+                                  ),
+                              }),
+                            ]
+                          : h(VCol, { cols: "12" }, {
+                              default: () =>
+                                h(
+                                  VBtn,
+                                  {
+                                    color: "primary",
+                                    variant: "flat",
+                                    width: "100%",
+                                    onClick: () =>
+                                      ctx.$router.push({
+                                        path: `/courses/teacher-course/${course.id}`,
+                                        query: { tab: "content", type: props.type },
+                                      }),
+                                  },
+                                  { default: () => " Administrar curso " }
+                                ),
+                            }),
+                    }
+                  ),
+                ],
+              }
+            ),
+          ],
+        }
+      );
+    };
+  },
+});
+
+export { CourseItem as _ };

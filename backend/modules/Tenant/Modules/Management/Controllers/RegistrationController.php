@@ -22,4 +22,9 @@ class RegistrationController extends Controller
     {
         return RegistrationUseCases::list($request);
     }
+
+    public function consolidated(Request $request)
+    {
+        return RegistrationUseCases::consolidated($request);
+    }
 }

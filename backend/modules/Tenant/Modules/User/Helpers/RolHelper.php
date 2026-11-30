@@ -15,13 +15,7 @@ class RolHelper
 
         $user = User::find($session->id);
 
-        if (!in_array($user->rol_id, [
-            RolTenant::SECRETARY,
-            RolTenant::ADMINISTRADOR,
-            RolTenant::DIRECTOR_GENERAL,
-            RolTenant::JEFE_UNIDAD_ACADEMICA,
-            RolTenant::COORDINADOR_ACADEMICO,
-        ])) {
+        if (!in_array($user->rol_id, [RolTenant::SECRETARY, RolTenant::ADMINISTRADOR])) {
             throw new Exception("No tienes permisos para realizar esta acción");
         }
 
@@ -73,13 +67,25 @@ class RolHelper
 
         $user = User::find($session->id);
 
-        if (!in_array($user->rol_id, [
-            RolTenant::ADMINISTRADOR,
-            RolTenant::DIRECTOR_GENERAL,
-            RolTenant::JEFE_UNIDAD_ACADEMICA,
-            RolTenant::COORDINADOR_ACADEMICO,
-        ])) {
+        if ($user->rol_id != RolTenant::ADMINISTRADOR) {
             throw new Exception("No tienes permisos para realizar esta acción");
+        }
+
+        return $user;
+    }
+
+    public static function validateQualityMonitorAccess()
+    {
+        $session = SessionManager::get();
+
+        $user = User::find($session->id);
+
+        if (!in_array((int) $user->rol_id, [
+            RolTenant::QUALITY_HEAD,
+            RolTenant::ADMINISTRADOR,
+            RolTenant::SECRETARY,
+        ], true)) {
+            throw new Exception("No tienes permisos para realizar esta acción");
         }
 
         return $user;

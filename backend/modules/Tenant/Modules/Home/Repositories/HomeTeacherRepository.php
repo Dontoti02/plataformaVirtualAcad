@@ -35,7 +35,7 @@ class HomeTeacherRepository
 
         $summary = [
             [
-                'title' => 'Unidades didácticas a cargo',
+                'title' => 'Cursos a cargo',
                 'value' => $classrooms->total,
             ],
             [
@@ -70,16 +70,36 @@ class HomeTeacherRepository
             classroom.id,
             course.name,
             period.name as period,
+            study_program.id as study_program_id,
+            study_program.name as study_program,
+            cycle.name as cycle,
+            section.name as section,
+            shift.name as shift,
             COUNT(DISTINCT participant.id) as students
         ")
             ->join('course', 'classroom.course_id', 'course.id')
+            ->leftJoin('study_program', 'course.study_program_id', 'study_program.id')
+            ->leftJoin('cycle', 'course.cycle_id', 'cycle.id')
+            ->leftJoin('section', 'classroom.section_id', 'section.id')
+            ->leftJoin('shift', 'classroom.shift_id', 'shift.id')
             ->join('teacher', 'classroom.id', 'teacher.classroom_id')
             ->join('period', 'classroom.period_id', 'period.id')
             ->leftJoin('participant', 'classroom.id', 'participant.classroom_id')
             ->where('classroom.period_id', $period_id)
             ->where('teacher.person_id', $person_id)
-            ->groupBy('classroom.id')
+            ->groupBy(
+                'classroom.id',
+                'course.name',
+                'period.name',
+                'study_program.id',
+                'study_program.name',
+                'cycle.name',
+                'section.name',
+                'shift.name'
+            )
+            ->orderBy('study_program.name', 'asc')
             ->orderBy('course.name', 'asc')
+            ->orderBy('section.name', 'asc')
             ->distinct()
             ->get();
 
@@ -102,6 +122,11 @@ class HomeTeacherRepository
             'content.id as content_id',
             'content_group.classroom_id',
             'course.name as course',
+            'study_program.id as study_program_id',
+            'study_program.name as study_program',
+            'cycle.name as cycle',
+            'section.name as section',
+            'shift.name as shift',
             'content.type',
             'content.title',
             'content.date_start',
@@ -111,6 +136,10 @@ class HomeTeacherRepository
         $query->join('content_group', 'content.content_group_id', 'content_group.id');
         $query->join('classroom', 'content_group.classroom_id', 'classroom.id');
         $query->join('course', 'classroom.course_id', 'course.id');
+        $query->leftJoin('study_program', 'course.study_program_id', 'study_program.id');
+        $query->leftJoin('cycle', 'course.cycle_id', 'cycle.id');
+        $query->leftJoin('section', 'classroom.section_id', 'section.id');
+        $query->leftJoin('shift', 'classroom.shift_id', 'shift.id');
         $query->whereIn('content_group.classroom_id', $classrooms_id);
 
         $pending = (clone $query)
@@ -139,7 +168,13 @@ class HomeTeacherRepository
     public static function getAssistants(array $classrooms_id)
     {
         $assistants = Assistance::selectRaw("
+            classroom.id as classroom_id,
             course.name as course,
+            study_program.id as study_program_id,
+            study_program.name as study_program,
+            cycle.name as cycle,
+            section.name as section,
+            shift.name as shift,
             COUNT(assistance.id) as total,
             CAST(SUM(IF(assistance.status = 'attended', 1, 0)) AS UNSIGNED) as attended,
             CAST(SUM(IF(assistance.status = 'absence', 1, 0)) AS UNSIGNED) as absence,
@@ -147,12 +182,32 @@ class HomeTeacherRepository
         ")
             ->join('classroom', 'assistance.classroom_id', 'classroom.id')
             ->join('course', 'classroom.course_id', 'course.id')
+            ->leftJoin('study_program', 'course.study_program_id', 'study_program.id')
+            ->leftJoin('cycle', 'course.cycle_id', 'cycle.id')
+            ->leftJoin('section', 'classroom.section_id', 'section.id')
+            ->leftJoin('shift', 'classroom.shift_id', 'shift.id')
             ->whereIn('assistance.classroom_id', $classrooms_id)
-            ->groupBy('course.name')
+            ->groupBy(
+                'classroom.id',
+                'course.name',
+                'study_program.id',
+                'study_program.name',
+                'cycle.name',
+                'section.name',
+                'shift.name'
+            )
+            ->orderBy('study_program.name', 'asc')
+            ->orderBy('course.name', 'asc')
             ->get()
             ->map(function ($item) {
                 return [
+                    'classroom_id' => $item->classroom_id,
                     'course' => $item->course,
+                    'study_program_id' => $item->study_program_id,
+                    'study_program' => $item->study_program,
+                    'cycle' => $item->cycle,
+                    'section' => $item->section,
+                    'shift' => $item->shift,
                     'total' => $item->total,
                     'attended' => [
                         'value' => $item->attended,
@@ -189,11 +244,20 @@ class HomeTeacherRepository
             'person.names as person',
             'user.avatar as photo',
             'course.name as course',
+            'study_program.id as study_program_id',
+            'study_program.name as study_program',
+            'cycle.name as cycle',
+            'section.name as section',
+            'shift.name as shift',
             'publication.created_at as date',
             'publication.value',
         ]);
         $query->join('classroom', 'publication.classroom_id', 'classroom.id');
         $query->join('course', 'classroom.course_id', 'course.id');
+        $query->leftJoin('study_program', 'course.study_program_id', 'study_program.id');
+        $query->leftJoin('cycle', 'course.cycle_id', 'cycle.id');
+        $query->leftJoin('section', 'classroom.section_id', 'section.id');
+        $query->leftJoin('shift', 'classroom.shift_id', 'shift.id');
         $query->join('person', 'publication.person_id', 'person.id');
         $query->join('user', 'person.id', 'user.person_id');
         $query->whereIn('publication.classroom_id', $classrooms_id);
@@ -220,15 +284,21 @@ class HomeTeacherRepository
             'classroom.id',
             'course.id as course_id',
             'course.name as course_name',
+            'study_program.id as study_program_id',
+            'study_program.name as study_program_name',
             'cycle.id as cycle_id',
             'cycle.name as cycle_name',
             'section.id as section_id',
             'section.name as section_name',
+            'shift.id as shift_id',
+            'shift.name as shift_name',
         ])
             ->join('schedule', 'classroom.id', 'schedule.classroom_id')
             ->join('course', 'classroom.course_id', 'course.id')
+            ->leftJoin('study_program', 'course.study_program_id', 'study_program.id')
             ->join('cycle', 'course.cycle_id', 'cycle.id')
             ->join('section', 'classroom.section_id', 'section.id')
+            ->leftJoin('shift', 'classroom.shift_id', 'shift.id')
             ->whereIn('schedule.classroom_id', $classrooms_id)
             ->distinct()
             ->get();
@@ -242,6 +312,10 @@ class HomeTeacherRepository
                 'id' => $classroom->course_id,
                 'name' => $classroom->course_name,
             ];
+            $add['study_program'] = $classroom->study_program_id ? [
+                'id' => $classroom->study_program_id,
+                'name' => $classroom->study_program_name,
+            ] : null;
             $add['cycle'] = [
                 'id' => $classroom->cycle_id,
                 'name' => $classroom->cycle_name,
@@ -250,6 +324,10 @@ class HomeTeacherRepository
                 'id' => $classroom->section_id,
                 'name' => $classroom->section_name,
             ];
+            $add['shift'] = $classroom->shift_id ? [
+                'id' => $classroom->shift_id,
+                'name' => $classroom->shift_name,
+            ] : null;
 
             $days = Schedule::select([
                 'id',

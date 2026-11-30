@@ -17,4 +17,14 @@ class StudyProgramController extends Controller
     {
         return StudyProgramUseCases::list($request);
     }
+
+    public function listStudents(Request $request)
+    {
+        return StudyProgramUseCases::listStudents($request);
+    }
+
+    public function progress(Request $request)
+    {
+        return StudyProgramUseCases::progress($request);
+    }
 }

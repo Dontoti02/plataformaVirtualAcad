@@ -36,7 +36,7 @@ class HomeStudentRepository
 
         $summary = [
             [
-                'title' => 'Unidades didácticas inscritas',
+                'title' => 'Cursos inscritos',
                 'value' => $classrooms->total,
             ],
             [

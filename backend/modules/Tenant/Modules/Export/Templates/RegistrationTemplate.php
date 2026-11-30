@@ -46,12 +46,39 @@ class RegistrationTemplate
         $range =  $coordinate . ':' . $columnLast . $row;
         $sheet->mergeCells($range);
 
+        if (!empty($data->studyProgram)) {
+            $row++;
+            $coordinate = 'B' . $row;
+            $value = 'PROGRAMA DE ESTUDIOS: ' . $data->studyProgram;
+            HeaderTemplate::addCell($sheet, $coordinate, $value, 10, false);
+            $range =  $coordinate . ':' . $columnLast . $row;
+            $sheet->mergeCells($range);
+        }
+
+        if (!empty($data->cycle)) {
+            $row++;
+            $coordinate = 'B' . $row;
+            $value = 'SEMESTRE / CICLO: ' . $data->cycle;
+            HeaderTemplate::addCell($sheet, $coordinate, $value, 10, false);
+            $range =  $coordinate . ':' . $columnLast . $row;
+            $sheet->mergeCells($range);
+        }
+
         $row++;
         $coordinate = 'B' . $row;
-        $value = 'SEMESTRE: ' . $data->period;
+        $value = 'PERIODO ACADÉMICO: ' . ($data->periodFormatted ?? $data->period);
         HeaderTemplate::addCell($sheet, $coordinate, $value, 10, false);
         $range =  $coordinate . ':' . $columnLast . $row;
         $sheet->mergeCells($range);
+
+        if (!empty($data->shift)) {
+            $row++;
+            $coordinate = 'B' . $row;
+            $value = 'TURNO: ' . $data->shift;
+            HeaderTemplate::addCell($sheet, $coordinate, $value, 10, false);
+            $range =  $coordinate . ':' . $columnLast . $row;
+            $sheet->mergeCells($range);
+        }
 
         $row++;
 

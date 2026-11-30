@@ -13,7 +13,19 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Composer usa classmap autoritativo en producción; esto permite cargar
+        // clases nuevas montadas vía overrides bajo modules/.
+        spl_autoload_register(function (string $class): void {
+            $prefix = 'Modules\\';
+            if (strncmp($class, $prefix, strlen($prefix)) !== 0) {
+                return;
+            }
+            $relative = substr($class, strlen($prefix));
+            $file = base_path('modules/' . str_replace('\\', '/', $relative) . '.php');
+            if (is_file($file)) {
+                require_once $file;
+            }
+        });
     }
 
     /**

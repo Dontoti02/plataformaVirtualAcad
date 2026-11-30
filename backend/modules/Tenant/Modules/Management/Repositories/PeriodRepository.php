@@ -18,16 +18,13 @@ class PeriodRepository
         $periods = PeriodHelper::list();
 
         foreach ($periods as $period) {
-            $classroomQuery = Classroom::select()
-                ->join('course', 'classroom.course_id', 'course.id')
-                ->where('classroom.period_id', $period->id);
-            StudyProgramHelper::scopeQueryByStudyProgram($classroomQuery, 'course.study_program_id');
-            $period->classrooms = $classroomQuery->count();
+            $period->classrooms = Classroom::select()
+                ->where('period_id', $period->id)
+                ->count();
 
-            $studentQuery = Student::select()
-                ->where('period_id', $period->id);
-            StudyProgramHelper::scopeQueryByStudyProgram($studentQuery, 'student.study_program_id');
-            $period->students = $studentQuery->count();
+            $period->students = Student::select()
+                ->where('period_id', $period->id)
+                ->count();
         }
 
         return $periods;
@@ -77,11 +74,7 @@ class PeriodRepository
     {
         PeriodHelper::validateListClassroomsRequest($request);
 
-        if ($request->filled('study_program_id')) {
-            StudyProgramHelper::validateStudyProgramAccess((int) $request->study_program_id);
-        }
-
-        $query = Classroom::select([
+        $classrooms = Classroom::select([
             'classroom.id',
             'study_program.name as study_program',
             'cycle.name as cycle',
@@ -96,11 +89,7 @@ class PeriodRepository
             })
             ->when($request->filled('search'), function ($query) use ($request) {
                 $query->where('course.name', 'like', "%$request->search%");;
-            });
-
-        StudyProgramHelper::scopeQueryByStudyProgram($query, 'course.study_program_id');
-
-        $classrooms = $query
+            })
             ->orderBy('course.name', 'asc')
             ->distinct()
             ->paginate($request->size, ['*'], 'page', $request->page);

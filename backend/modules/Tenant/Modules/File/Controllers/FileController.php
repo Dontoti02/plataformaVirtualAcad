@@ -13,6 +13,11 @@ class FileController extends Controller
         return FileUseCases::download($uuid);
     }
 
+    public function preview(string $uuid)
+    {
+        return FileUseCases::preview($uuid);
+    }
+
     public function upload(Request $request)
     {
         return FileUseCases::upload($request);

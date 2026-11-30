@@ -19,6 +19,16 @@ class FileUseCases
         }
     }
 
+    public static function preview(string $uuid)
+    {
+        try {
+            $result = FileRepository::preview($uuid);
+            return Response::success($result);
+        } catch (Exception $e) {
+            return Response::error($e->getMessage());
+        }
+    }
+
     public static function upload(Request $request)
     {
         try {

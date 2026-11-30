@@ -27,4 +27,24 @@ class PublicationController extends Controller
     {
         return PublicationUseCases::delete($id);
     }
+
+    public function getConfig(int $classroom_id)
+    {
+        return PublicationUseCases::getConfig($classroom_id);
+    }
+
+    public function saveConfig(int $classroom_id, Request $request)
+    {
+        return PublicationUseCases::saveConfig($classroom_id, $request);
+    }
+
+    public function participation(int $classroom_id)
+    {
+        return PublicationUseCases::participation($classroom_id);
+    }
+
+    public function saveParticipation(int $classroom_id, Request $request)
+    {
+        return PublicationUseCases::saveParticipation($classroom_id, $request);
+    }
 }

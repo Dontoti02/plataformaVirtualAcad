@@ -30,11 +30,34 @@ class UserUseCases
         }
     }
 
+    public static function candidates(Request $request)
+    {
+        try {
+            $result = UserRepository::candidates($request);
+            return Response::success($result);
+        } catch (Exception $e) {
+            return Response::error($e->getMessage());
+        }
+    }
+
     public static function create(Request $request)
     {
         DB::beginTransaction();
         try {
             $result = UserRepository::create($request);
+            DB::commit();
+            return Response::success($result);
+        } catch (Exception $e) {
+            DB::rollBack();
+            return Response::error($e->getMessage());
+        }
+    }
+
+    public static function assignRole(Request $request)
+    {
+        DB::beginTransaction();
+        try {
+            $result = UserRepository::assignRole($request);
             DB::commit();
             return Response::success($result);
         } catch (Exception $e) {
@@ -121,11 +144,11 @@ class UserUseCases
         }
     }
 
-    public static function delete(int $id)
+    public static function delete(int $id, Request $request)
     {
         DB::beginTransaction();
         try {
-            $result = UserRepository::delete($id);
+            $result = UserRepository::delete($id, $request);
             DB::commit();
             return Response::success($result);
         } catch (Exception $e) {

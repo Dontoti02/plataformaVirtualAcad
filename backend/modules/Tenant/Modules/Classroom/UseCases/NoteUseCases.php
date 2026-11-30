@@ -43,4 +43,30 @@ class NoteUseCases
             return Response::error($e->getMessage());
         }
     }
+
+    public static function saveDirect(Request $request)
+    {
+        DB::beginTransaction();
+        try {
+            $result = NoteReportRepository::saveDirect($request);
+            DB::commit();
+            return Response::success($result, 'Notas guardadas correctamente.');
+        } catch (Exception $e) {
+            DB::rollBack();
+            return Response::error($e->getMessage());
+        }
+    }
+
+    public static function clearStudent(Request $request)
+    {
+        DB::beginTransaction();
+        try {
+            $result = NoteReportRepository::clearStudent($request);
+            DB::commit();
+            return Response::success($result, 'Registros del estudiante eliminados correctamente.');
+        } catch (Exception $e) {
+            DB::rollBack();
+            return Response::error($e->getMessage());
+        }
+    }
 }

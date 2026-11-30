@@ -1,17 +1,18 @@
-name: latina-iestp-illimo
+name: latina-iestp-enrique-lopez-albujar
 
 services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
-    ports: ["80:80", "443:443"]          # los ÚNICOS puertos abiertos a internet
+    # VPS compartido: 80/443 son del nginx de la institución, que reenvía aquí
+    # los dominios de Latina. Solo local: desde internet se entra por el nginx.
+    ports: ["127.0.0.1:8080:80"]
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./web:/srv/web:ro                # dist del frontend
       - caddy_data:/data                 # certificados; NO borrar este volumen
       - caddy_config:/config
       - /srv/latina/data/storage/app/public:/srv/storage:ro
-      - /srv/bolsalaboral/app:/srv/bolsalaboral/app:ro
     depends_on:
       php: { condition: service_healthy }
 
@@ -21,6 +22,103 @@ services:
     env_file: [.env]
     volumes:
       - /srv/latina/data/storage:/var/www/html/storage
+      - /srv/latina/overrides/AuthHelper.php:/var/www/html/modules/Tenant/Modules/Auth/Helpers/AuthHelper.php:ro
+      - /srv/latina/overrides/AuthRepository.php:/var/www/html/modules/Tenant/Modules/Auth/Repositories/AuthRepository.php:ro
+      - /srv/latina/overrides/schedule.blade.php:/var/www/html/resources/views/exports/schedule.blade.php:ro
+      - /srv/latina/overrides/registration.blade.php:/var/www/html/resources/views/exports/registration.blade.php:ro
+      - /srv/latina/overrides/consolidated-registration.blade.php:/var/www/html/resources/views/exports/consolidated-registration.blade.php:ro
+      - /srv/latina/overrides/ExportRepository.php:/var/www/html/modules/Tenant/Modules/Export/Repositories/ExportRepository.php:ro
+      - /srv/latina/overrides/RegistrationTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/RegistrationTemplate.php:ro
+      - /srv/latina/overrides/RegistrationRepository.php:/var/www/html/modules/Tenant/Modules/Management/Repositories/RegistrationRepository.php:ro
+      - /srv/latina/overrides/AssistanceHelper.php:/var/www/html/modules/Tenant/Modules/Classroom/Helpers/AssistanceHelper.php:ro
+      - /srv/latina/overrides/AssistanceRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/AssistanceRepository.php:ro
+      - /srv/latina/overrides/Assistance.php:/var/www/html/modules/Tenant/Modules/Classroom/Models/Assistance.php:ro
+      - /srv/latina/overrides/ContentGroupRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/ContentGroupRepository.php:ro
+      - /srv/latina/overrides/ContentRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/ContentRepository.php:ro
+      - /srv/latina/overrides/FileHelper.php:/var/www/html/modules/Tenant/Modules/File/Helpers/FileHelper.php:ro
+      - /srv/latina/overrides/FileRepository.php:/var/www/html/modules/Tenant/Modules/File/Repositories/FileRepository.php:ro
+      - /srv/latina/overrides/FileController.php:/var/www/html/modules/Tenant/Modules/File/Controllers/FileController.php:ro
+      - /srv/latina/overrides/FileUseCases.php:/var/www/html/modules/Tenant/Modules/File/UseCases/FileUseCases.php:ro
+      - /srv/latina/overrides/AttendanceConsolidatedTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/AttendanceConsolidatedTemplate.php:ro
+      - /srv/latina/overrides/attendance-consolidated.blade.php:/var/www/html/resources/views/exports/attendance-consolidated.blade.php:ro
+      - /srv/latina/overrides/CapacityRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/CapacityRepository.php:ro
+      - /srv/latina/overrides/CapacityController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/CapacityController.php:ro
+      - /srv/latina/overrides/CapacityUseCases.php:/var/www/html/modules/Tenant/Modules/Classroom/UseCases/CapacityUseCases.php:ro
+      - /srv/latina/overrides/CapacityHelper.php:/var/www/html/modules/Tenant/Modules/Classroom/Helpers/CapacityHelper.php:ro
+      - /srv/latina/overrides/CapacityScoreRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/CapacityScoreRepository.php:ro
+      - /srv/latina/overrides/EvaluationGroupRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/EvaluationGroupRepository.php:ro
+      - /srv/latina/overrides/AppServiceProvider.php:/var/www/html/app/Providers/AppServiceProvider.php:ro
+      - /srv/latina/overrides/RolTenant.php:/var/www/html/modules/Tenant/Modules/User/Enums/RolTenant.php:ro
+      - /srv/latina/overrides/RolHelper.php:/var/www/html/modules/Tenant/Modules/User/Helpers/RolHelper.php:ro
+      - /srv/latina/overrides/UserController.php:/var/www/html/modules/Tenant/Modules/User/Controllers/UserController.php:ro
+      - /srv/latina/overrides/UserUseCases.php:/var/www/html/modules/Tenant/Modules/User/UseCases/UserUseCases.php:ro
+      - /srv/latina/overrides/UserHelper.php:/var/www/html/modules/Tenant/Modules/User/Helpers/UserHelper.php:ro
+      - /srv/latina/overrides/UserRepository.php:/var/www/html/modules/Tenant/Modules/User/Repositories/UserRepository.php:ro
+      - /srv/latina/overrides/HomeUseCases.php:/var/www/html/modules/Tenant/Modules/Home/UseCases/HomeUseCases.php:ro
+      - /srv/latina/overrides/HomeQualityRepository.php:/var/www/html/modules/Tenant/Modules/Home/Repositories/HomeQualityRepository.php:ro
+      - /srv/latina/overrides/ClassroomHelper.php:/var/www/html/modules/Tenant/Modules/Classroom/Helpers/ClassroomHelper.php:ro
+      - /srv/latina/overrides/NoteReportRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/NoteReportRepository.php:ro
+      - /srv/latina/overrides/NoteHelper.php:/var/www/html/modules/Tenant/Modules/Classroom/Helpers/NoteHelper.php:ro
+      - /srv/latina/overrides/NoteController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/NoteController.php:ro
+      - /srv/latina/overrides/NoteUseCases.php:/var/www/html/modules/Tenant/Modules/Classroom/UseCases/NoteUseCases.php:ro
+      - /srv/latina/overrides/QualityMonitoringController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/QualityMonitoringController.php:ro
+      - /srv/latina/overrides/QualityMonitoringUseCases.php:/var/www/html/modules/Tenant/Modules/Classroom/UseCases/QualityMonitoringUseCases.php:ro
+      - /srv/latina/overrides/QualityMonitoringRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/QualityMonitoringRepository.php:ro
+      - /srv/latina/overrides/SecretaryAttendanceController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/SecretaryAttendanceController.php:ro
+      - /srv/latina/overrides/SecretaryAttendanceUseCases.php:/var/www/html/modules/Tenant/Modules/Classroom/UseCases/SecretaryAttendanceUseCases.php:ro
+      - /srv/latina/overrides/SecretaryAttendanceRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/SecretaryAttendanceRepository.php:ro
+      - /srv/latina/overrides/DpiConfigController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/DpiConfigController.php:ro
+      - /srv/latina/overrides/DpiConfigUseCases.php:/var/www/html/modules/Tenant/Modules/Classroom/UseCases/DpiConfigUseCases.php:ro
+      - /srv/latina/overrides/DpiConfigRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/DpiConfigRepository.php:ro
+      - /srv/latina/overrides/tenant_routes.php:/var/www/html/modules/Tenant/routes.php:ro
+      - /srv/latina/overrides/MeritOrderHelper.php:/var/www/html/modules/Tenant/Modules/MeritOrder/Helpers/MeritOrderHelper.php:ro
+      - /srv/latina/overrides/MeritOrderRepository.php:/var/www/html/modules/Tenant/Modules/MeritOrder/Repositories/MeritOrderRepository.php:ro
+      - /srv/latina/overrides/MeritOrderTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/MeritOrderTemplate.php:ro
+      - /srv/latina/overrides/merit-order.blade.php:/var/www/html/resources/views/exports/merit-order.blade.php:ro
+      - /srv/latina/overrides/DpiReportController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/DpiReportController.php:ro
+      - /srv/latina/overrides/DpiReportUseCases.php:/var/www/html/modules/Tenant/Modules/Classroom/UseCases/DpiReportUseCases.php:ro
+      - /srv/latina/overrides/DpiReportRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/DpiReportRepository.php:ro
+      - /srv/latina/overrides/DpiReportTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/DpiReportTemplate.php:ro
+      - /srv/latina/overrides/dpi-report.blade.php:/var/www/html/resources/views/exports/dpi-report.blade.php:ro
+      - /srv/latina/overrides/ReportCardController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/ReportCardController.php:ro
+      - /srv/latina/overrides/ReportCardUseCases.php:/var/www/html/modules/Tenant/Modules/Classroom/UseCases/ReportCardUseCases.php:ro
+      - /srv/latina/overrides/ReportCardRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/ReportCardRepository.php:ro
+      - /srv/latina/overrides/ReportCardTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/ReportCardTemplate.php:ro
+      - /srv/latina/overrides/report-card.blade.php:/var/www/html/resources/views/exports/report-card.blade.php:ro
+      - /srv/latina/overrides/HistoryHelper.php:/var/www/html/modules/Tenant/Modules/Management/Helpers/HistoryHelper.php:ro
+      - /srv/latina/overrides/HistoryRepository.php:/var/www/html/modules/Tenant/Modules/Management/Repositories/HistoryRepository.php:ro
+      - /srv/latina/overrides/HistoryTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/HistoryTemplate.php:ro
+      - /srv/latina/overrides/history.blade.php:/var/www/html/resources/views/exports/history.blade.php:ro
+      - /srv/latina/overrides/StudyProgramController.php:/var/www/html/modules/Tenant/Modules/Management/Controllers/StudyProgramController.php:ro
+      - /srv/latina/overrides/StudyProgramUseCases.php:/var/www/html/modules/Tenant/Modules/Management/UseCases/StudyProgramUseCases.php:ro
+      - /srv/latina/overrides/StudyProgramHelper.php:/var/www/html/modules/Tenant/Modules/Management/Helpers/StudyProgramHelper.php:ro
+      - /srv/latina/overrides/StudyProgramRepository.php:/var/www/html/modules/Tenant/Modules/Management/Repositories/StudyProgramRepository.php:ro
+      - /srv/latina/overrides/CurriculumPlanTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/CurriculumPlanTemplate.php:ro
+      - /srv/latina/overrides/curriculum-plan.blade.php:/var/www/html/resources/views/exports/curriculum-plan.blade.php:ro
+      - /srv/latina/overrides/CurriculumProgressTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/CurriculumProgressTemplate.php:ro
+      - /srv/latina/overrides/curriculum-progress.blade.php:/var/www/html/resources/views/exports/curriculum-progress.blade.php:ro
+      - /srv/latina/overrides/RegistrationHelper.php:/var/www/html/modules/Tenant/Modules/Management/Helpers/RegistrationHelper.php:ro
+      - /srv/latina/overrides/RegistrationController.php:/var/www/html/modules/Tenant/Modules/Management/Controllers/RegistrationController.php:ro
+      - /srv/latina/overrides/RegistrationUseCases.php:/var/www/html/modules/Tenant/Modules/Management/UseCases/RegistrationUseCases.php:ro
+      - /srv/latina/overrides/ConsolidatedRegistrationTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/ConsolidatedRegistrationTemplate.php:ro
+      - /srv/latina/overrides/StudentAttendanceTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/StudentAttendanceTemplate.php:ro
+      - /srv/latina/overrides/student-attendance.blade.php:/var/www/html/resources/views/exports/student-attendance.blade.php:ro
+      - /srv/latina/overrides/AttendanceSummaryTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/AttendanceSummaryTemplate.php:ro
+      - /srv/latina/overrides/attendance-summary.blade.php:/var/www/html/resources/views/exports/attendance-summary.blade.php:ro
+      - /srv/latina/overrides/Comment.php:/var/www/html/modules/Tenant/Modules/Classroom/Models/Comment.php:ro
+      - /srv/latina/overrides/CommentHelper.php:/var/www/html/modules/Tenant/Modules/Classroom/Helpers/CommentHelper.php:ro
+      - /srv/latina/overrides/CommentRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/CommentRepository.php:ro
+      - /srv/latina/overrides/PublicationHelper.php:/var/www/html/modules/Tenant/Modules/Classroom/Helpers/PublicationHelper.php:ro
+      - /srv/latina/overrides/PublicationRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/PublicationRepository.php:ro
+      - /srv/latina/overrides/PublicationController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/PublicationController.php:ro
+      - /srv/latina/overrides/PublicationUseCases.php:/var/www/html/modules/Tenant/Modules/Classroom/UseCases/PublicationUseCases.php:ro
+      - /srv/latina/overrides/EvaluationRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/EvaluationRepository.php:ro
+      - /srv/latina/overrides/evaluation-record.blade.php:/var/www/html/resources/views/exports/evaluation-record.blade.php:ro
+      - /srv/latina/overrides/evaluation-record-wide.blade.php:/var/www/html/resources/views/exports/evaluation-record-wide.blade.php:ro
+      - /srv/latina/overrides/evaluation-record-styles.blade.php:/var/www/html/resources/views/exports/partials/evaluation-record-styles.blade.php:ro
+      - /srv/latina/overrides/ClassroomRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/ClassroomRepository.php:ro
+      - /srv/latina/overrides/HomeTeacherRepository.php:/var/www/html/modules/Tenant/Modules/Home/Repositories/HomeTeacherRepository.php:ro
+      - /srv/latina/overrides/ScheduleRepository.php:/var/www/html/modules/Tenant/Modules/Schedule/Repositories/ScheduleRepository.php:ro
     depends_on:
       mysql: { condition: service_healthy }
       redis: { condition: service_started }
@@ -43,6 +141,103 @@ services:
     command: php artisan queue:work --tries=3 --timeout=1800 --max-time=3600 --sleep=1
     volumes:
       - /srv/latina/data/storage:/var/www/html/storage
+      - /srv/latina/overrides/AuthHelper.php:/var/www/html/modules/Tenant/Modules/Auth/Helpers/AuthHelper.php:ro
+      - /srv/latina/overrides/AuthRepository.php:/var/www/html/modules/Tenant/Modules/Auth/Repositories/AuthRepository.php:ro
+      - /srv/latina/overrides/schedule.blade.php:/var/www/html/resources/views/exports/schedule.blade.php:ro
+      - /srv/latina/overrides/registration.blade.php:/var/www/html/resources/views/exports/registration.blade.php:ro
+      - /srv/latina/overrides/consolidated-registration.blade.php:/var/www/html/resources/views/exports/consolidated-registration.blade.php:ro
+      - /srv/latina/overrides/ExportRepository.php:/var/www/html/modules/Tenant/Modules/Export/Repositories/ExportRepository.php:ro
+      - /srv/latina/overrides/RegistrationTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/RegistrationTemplate.php:ro
+      - /srv/latina/overrides/RegistrationRepository.php:/var/www/html/modules/Tenant/Modules/Management/Repositories/RegistrationRepository.php:ro
+      - /srv/latina/overrides/AssistanceHelper.php:/var/www/html/modules/Tenant/Modules/Classroom/Helpers/AssistanceHelper.php:ro
+      - /srv/latina/overrides/AssistanceRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/AssistanceRepository.php:ro
+      - /srv/latina/overrides/Assistance.php:/var/www/html/modules/Tenant/Modules/Classroom/Models/Assistance.php:ro
+      - /srv/latina/overrides/ContentGroupRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/ContentGroupRepository.php:ro
+      - /srv/latina/overrides/ContentRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/ContentRepository.php:ro
+      - /srv/latina/overrides/FileHelper.php:/var/www/html/modules/Tenant/Modules/File/Helpers/FileHelper.php:ro
+      - /srv/latina/overrides/FileRepository.php:/var/www/html/modules/Tenant/Modules/File/Repositories/FileRepository.php:ro
+      - /srv/latina/overrides/FileController.php:/var/www/html/modules/Tenant/Modules/File/Controllers/FileController.php:ro
+      - /srv/latina/overrides/FileUseCases.php:/var/www/html/modules/Tenant/Modules/File/UseCases/FileUseCases.php:ro
+      - /srv/latina/overrides/AttendanceConsolidatedTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/AttendanceConsolidatedTemplate.php:ro
+      - /srv/latina/overrides/attendance-consolidated.blade.php:/var/www/html/resources/views/exports/attendance-consolidated.blade.php:ro
+      - /srv/latina/overrides/CapacityRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/CapacityRepository.php:ro
+      - /srv/latina/overrides/CapacityController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/CapacityController.php:ro
+      - /srv/latina/overrides/CapacityUseCases.php:/var/www/html/modules/Tenant/Modules/Classroom/UseCases/CapacityUseCases.php:ro
+      - /srv/latina/overrides/CapacityHelper.php:/var/www/html/modules/Tenant/Modules/Classroom/Helpers/CapacityHelper.php:ro
+      - /srv/latina/overrides/CapacityScoreRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/CapacityScoreRepository.php:ro
+      - /srv/latina/overrides/EvaluationGroupRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/EvaluationGroupRepository.php:ro
+      - /srv/latina/overrides/AppServiceProvider.php:/var/www/html/app/Providers/AppServiceProvider.php:ro
+      - /srv/latina/overrides/RolTenant.php:/var/www/html/modules/Tenant/Modules/User/Enums/RolTenant.php:ro
+      - /srv/latina/overrides/RolHelper.php:/var/www/html/modules/Tenant/Modules/User/Helpers/RolHelper.php:ro
+      - /srv/latina/overrides/UserController.php:/var/www/html/modules/Tenant/Modules/User/Controllers/UserController.php:ro
+      - /srv/latina/overrides/UserUseCases.php:/var/www/html/modules/Tenant/Modules/User/UseCases/UserUseCases.php:ro
+      - /srv/latina/overrides/UserHelper.php:/var/www/html/modules/Tenant/Modules/User/Helpers/UserHelper.php:ro
+      - /srv/latina/overrides/UserRepository.php:/var/www/html/modules/Tenant/Modules/User/Repositories/UserRepository.php:ro
+      - /srv/latina/overrides/HomeUseCases.php:/var/www/html/modules/Tenant/Modules/Home/UseCases/HomeUseCases.php:ro
+      - /srv/latina/overrides/HomeQualityRepository.php:/var/www/html/modules/Tenant/Modules/Home/Repositories/HomeQualityRepository.php:ro
+      - /srv/latina/overrides/ClassroomHelper.php:/var/www/html/modules/Tenant/Modules/Classroom/Helpers/ClassroomHelper.php:ro
+      - /srv/latina/overrides/NoteReportRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/NoteReportRepository.php:ro
+      - /srv/latina/overrides/NoteHelper.php:/var/www/html/modules/Tenant/Modules/Classroom/Helpers/NoteHelper.php:ro
+      - /srv/latina/overrides/NoteController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/NoteController.php:ro
+      - /srv/latina/overrides/NoteUseCases.php:/var/www/html/modules/Tenant/Modules/Classroom/UseCases/NoteUseCases.php:ro
+      - /srv/latina/overrides/QualityMonitoringController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/QualityMonitoringController.php:ro
+      - /srv/latina/overrides/QualityMonitoringUseCases.php:/var/www/html/modules/Tenant/Modules/Classroom/UseCases/QualityMonitoringUseCases.php:ro
+      - /srv/latina/overrides/QualityMonitoringRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/QualityMonitoringRepository.php:ro
+      - /srv/latina/overrides/SecretaryAttendanceController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/SecretaryAttendanceController.php:ro
+      - /srv/latina/overrides/SecretaryAttendanceUseCases.php:/var/www/html/modules/Tenant/Modules/Classroom/UseCases/SecretaryAttendanceUseCases.php:ro
+      - /srv/latina/overrides/SecretaryAttendanceRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/SecretaryAttendanceRepository.php:ro
+      - /srv/latina/overrides/DpiConfigController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/DpiConfigController.php:ro
+      - /srv/latina/overrides/DpiConfigUseCases.php:/var/www/html/modules/Tenant/Modules/Classroom/UseCases/DpiConfigUseCases.php:ro
+      - /srv/latina/overrides/DpiConfigRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/DpiConfigRepository.php:ro
+      - /srv/latina/overrides/tenant_routes.php:/var/www/html/modules/Tenant/routes.php:ro
+      - /srv/latina/overrides/MeritOrderHelper.php:/var/www/html/modules/Tenant/Modules/MeritOrder/Helpers/MeritOrderHelper.php:ro
+      - /srv/latina/overrides/MeritOrderRepository.php:/var/www/html/modules/Tenant/Modules/MeritOrder/Repositories/MeritOrderRepository.php:ro
+      - /srv/latina/overrides/MeritOrderTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/MeritOrderTemplate.php:ro
+      - /srv/latina/overrides/merit-order.blade.php:/var/www/html/resources/views/exports/merit-order.blade.php:ro
+      - /srv/latina/overrides/DpiReportController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/DpiReportController.php:ro
+      - /srv/latina/overrides/DpiReportUseCases.php:/var/www/html/modules/Tenant/Modules/Classroom/UseCases/DpiReportUseCases.php:ro
+      - /srv/latina/overrides/DpiReportRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/DpiReportRepository.php:ro
+      - /srv/latina/overrides/DpiReportTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/DpiReportTemplate.php:ro
+      - /srv/latina/overrides/dpi-report.blade.php:/var/www/html/resources/views/exports/dpi-report.blade.php:ro
+      - /srv/latina/overrides/ReportCardController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/ReportCardController.php:ro
+      - /srv/latina/overrides/ReportCardUseCases.php:/var/www/html/modules/Tenant/Modules/Classroom/UseCases/ReportCardUseCases.php:ro
+      - /srv/latina/overrides/ReportCardRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/ReportCardRepository.php:ro
+      - /srv/latina/overrides/ReportCardTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/ReportCardTemplate.php:ro
+      - /srv/latina/overrides/report-card.blade.php:/var/www/html/resources/views/exports/report-card.blade.php:ro
+      - /srv/latina/overrides/HistoryHelper.php:/var/www/html/modules/Tenant/Modules/Management/Helpers/HistoryHelper.php:ro
+      - /srv/latina/overrides/HistoryRepository.php:/var/www/html/modules/Tenant/Modules/Management/Repositories/HistoryRepository.php:ro
+      - /srv/latina/overrides/HistoryTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/HistoryTemplate.php:ro
+      - /srv/latina/overrides/history.blade.php:/var/www/html/resources/views/exports/history.blade.php:ro
+      - /srv/latina/overrides/StudyProgramController.php:/var/www/html/modules/Tenant/Modules/Management/Controllers/StudyProgramController.php:ro
+      - /srv/latina/overrides/StudyProgramUseCases.php:/var/www/html/modules/Tenant/Modules/Management/UseCases/StudyProgramUseCases.php:ro
+      - /srv/latina/overrides/StudyProgramHelper.php:/var/www/html/modules/Tenant/Modules/Management/Helpers/StudyProgramHelper.php:ro
+      - /srv/latina/overrides/StudyProgramRepository.php:/var/www/html/modules/Tenant/Modules/Management/Repositories/StudyProgramRepository.php:ro
+      - /srv/latina/overrides/CurriculumPlanTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/CurriculumPlanTemplate.php:ro
+      - /srv/latina/overrides/curriculum-plan.blade.php:/var/www/html/resources/views/exports/curriculum-plan.blade.php:ro
+      - /srv/latina/overrides/CurriculumProgressTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/CurriculumProgressTemplate.php:ro
+      - /srv/latina/overrides/curriculum-progress.blade.php:/var/www/html/resources/views/exports/curriculum-progress.blade.php:ro
+      - /srv/latina/overrides/RegistrationHelper.php:/var/www/html/modules/Tenant/Modules/Management/Helpers/RegistrationHelper.php:ro
+      - /srv/latina/overrides/RegistrationController.php:/var/www/html/modules/Tenant/Modules/Management/Controllers/RegistrationController.php:ro
+      - /srv/latina/overrides/RegistrationUseCases.php:/var/www/html/modules/Tenant/Modules/Management/UseCases/RegistrationUseCases.php:ro
+      - /srv/latina/overrides/ConsolidatedRegistrationTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/ConsolidatedRegistrationTemplate.php:ro
+      - /srv/latina/overrides/StudentAttendanceTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/StudentAttendanceTemplate.php:ro
+      - /srv/latina/overrides/student-attendance.blade.php:/var/www/html/resources/views/exports/student-attendance.blade.php:ro
+      - /srv/latina/overrides/AttendanceSummaryTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/AttendanceSummaryTemplate.php:ro
+      - /srv/latina/overrides/attendance-summary.blade.php:/var/www/html/resources/views/exports/attendance-summary.blade.php:ro
+      - /srv/latina/overrides/Comment.php:/var/www/html/modules/Tenant/Modules/Classroom/Models/Comment.php:ro
+      - /srv/latina/overrides/CommentHelper.php:/var/www/html/modules/Tenant/Modules/Classroom/Helpers/CommentHelper.php:ro
+      - /srv/latina/overrides/CommentRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/CommentRepository.php:ro
+      - /srv/latina/overrides/PublicationHelper.php:/var/www/html/modules/Tenant/Modules/Classroom/Helpers/PublicationHelper.php:ro
+      - /srv/latina/overrides/PublicationRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/PublicationRepository.php:ro
+      - /srv/latina/overrides/PublicationController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/PublicationController.php:ro
+      - /srv/latina/overrides/PublicationUseCases.php:/var/www/html/modules/Tenant/Modules/Classroom/UseCases/PublicationUseCases.php:ro
+      - /srv/latina/overrides/EvaluationRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/EvaluationRepository.php:ro
+      - /srv/latina/overrides/evaluation-record.blade.php:/var/www/html/resources/views/exports/evaluation-record.blade.php:ro
+      - /srv/latina/overrides/evaluation-record-wide.blade.php:/var/www/html/resources/views/exports/evaluation-record-wide.blade.php:ro
+      - /srv/latina/overrides/evaluation-record-styles.blade.php:/var/www/html/resources/views/exports/partials/evaluation-record-styles.blade.php:ro
+      - /srv/latina/overrides/ClassroomRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/ClassroomRepository.php:ro
+      - /srv/latina/overrides/HomeTeacherRepository.php:/var/www/html/modules/Tenant/Modules/Home/Repositories/HomeTeacherRepository.php:ro
+      - /srv/latina/overrides/ScheduleRepository.php:/var/www/html/modules/Tenant/Modules/Schedule/Repositories/ScheduleRepository.php:ro
     depends_on:
       php: { condition: service_healthy }
 
@@ -54,6 +249,103 @@ services:
     command: php artisan schedule:work
     volumes:
       - /srv/latina/data/storage:/var/www/html/storage
+      - /srv/latina/overrides/AuthHelper.php:/var/www/html/modules/Tenant/Modules/Auth/Helpers/AuthHelper.php:ro
+      - /srv/latina/overrides/AuthRepository.php:/var/www/html/modules/Tenant/Modules/Auth/Repositories/AuthRepository.php:ro
+      - /srv/latina/overrides/schedule.blade.php:/var/www/html/resources/views/exports/schedule.blade.php:ro
+      - /srv/latina/overrides/registration.blade.php:/var/www/html/resources/views/exports/registration.blade.php:ro
+      - /srv/latina/overrides/consolidated-registration.blade.php:/var/www/html/resources/views/exports/consolidated-registration.blade.php:ro
+      - /srv/latina/overrides/ExportRepository.php:/var/www/html/modules/Tenant/Modules/Export/Repositories/ExportRepository.php:ro
+      - /srv/latina/overrides/RegistrationTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/RegistrationTemplate.php:ro
+      - /srv/latina/overrides/RegistrationRepository.php:/var/www/html/modules/Tenant/Modules/Management/Repositories/RegistrationRepository.php:ro
+      - /srv/latina/overrides/AssistanceHelper.php:/var/www/html/modules/Tenant/Modules/Classroom/Helpers/AssistanceHelper.php:ro
+      - /srv/latina/overrides/AssistanceRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/AssistanceRepository.php:ro
+      - /srv/latina/overrides/Assistance.php:/var/www/html/modules/Tenant/Modules/Classroom/Models/Assistance.php:ro
+      - /srv/latina/overrides/ContentGroupRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/ContentGroupRepository.php:ro
+      - /srv/latina/overrides/ContentRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/ContentRepository.php:ro
+      - /srv/latina/overrides/FileHelper.php:/var/www/html/modules/Tenant/Modules/File/Helpers/FileHelper.php:ro
+      - /srv/latina/overrides/FileRepository.php:/var/www/html/modules/Tenant/Modules/File/Repositories/FileRepository.php:ro
+      - /srv/latina/overrides/FileController.php:/var/www/html/modules/Tenant/Modules/File/Controllers/FileController.php:ro
+      - /srv/latina/overrides/FileUseCases.php:/var/www/html/modules/Tenant/Modules/File/UseCases/FileUseCases.php:ro
+      - /srv/latina/overrides/AttendanceConsolidatedTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/AttendanceConsolidatedTemplate.php:ro
+      - /srv/latina/overrides/attendance-consolidated.blade.php:/var/www/html/resources/views/exports/attendance-consolidated.blade.php:ro
+      - /srv/latina/overrides/CapacityRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/CapacityRepository.php:ro
+      - /srv/latina/overrides/CapacityController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/CapacityController.php:ro
+      - /srv/latina/overrides/CapacityUseCases.php:/var/www/html/modules/Tenant/Modules/Classroom/UseCases/CapacityUseCases.php:ro
+      - /srv/latina/overrides/CapacityHelper.php:/var/www/html/modules/Tenant/Modules/Classroom/Helpers/CapacityHelper.php:ro
+      - /srv/latina/overrides/CapacityScoreRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/CapacityScoreRepository.php:ro
+      - /srv/latina/overrides/EvaluationGroupRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/EvaluationGroupRepository.php:ro
+      - /srv/latina/overrides/AppServiceProvider.php:/var/www/html/app/Providers/AppServiceProvider.php:ro
+      - /srv/latina/overrides/RolTenant.php:/var/www/html/modules/Tenant/Modules/User/Enums/RolTenant.php:ro
+      - /srv/latina/overrides/RolHelper.php:/var/www/html/modules/Tenant/Modules/User/Helpers/RolHelper.php:ro
+      - /srv/latina/overrides/UserController.php:/var/www/html/modules/Tenant/Modules/User/Controllers/UserController.php:ro
+      - /srv/latina/overrides/UserUseCases.php:/var/www/html/modules/Tenant/Modules/User/UseCases/UserUseCases.php:ro
+      - /srv/latina/overrides/UserHelper.php:/var/www/html/modules/Tenant/Modules/User/Helpers/UserHelper.php:ro
+      - /srv/latina/overrides/UserRepository.php:/var/www/html/modules/Tenant/Modules/User/Repositories/UserRepository.php:ro
+      - /srv/latina/overrides/HomeUseCases.php:/var/www/html/modules/Tenant/Modules/Home/UseCases/HomeUseCases.php:ro
+      - /srv/latina/overrides/HomeQualityRepository.php:/var/www/html/modules/Tenant/Modules/Home/Repositories/HomeQualityRepository.php:ro
+      - /srv/latina/overrides/ClassroomHelper.php:/var/www/html/modules/Tenant/Modules/Classroom/Helpers/ClassroomHelper.php:ro
+      - /srv/latina/overrides/NoteReportRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/NoteReportRepository.php:ro
+      - /srv/latina/overrides/NoteHelper.php:/var/www/html/modules/Tenant/Modules/Classroom/Helpers/NoteHelper.php:ro
+      - /srv/latina/overrides/NoteController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/NoteController.php:ro
+      - /srv/latina/overrides/NoteUseCases.php:/var/www/html/modules/Tenant/Modules/Classroom/UseCases/NoteUseCases.php:ro
+      - /srv/latina/overrides/QualityMonitoringController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/QualityMonitoringController.php:ro
+      - /srv/latina/overrides/QualityMonitoringUseCases.php:/var/www/html/modules/Tenant/Modules/Classroom/UseCases/QualityMonitoringUseCases.php:ro
+      - /srv/latina/overrides/QualityMonitoringRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/QualityMonitoringRepository.php:ro
+      - /srv/latina/overrides/SecretaryAttendanceController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/SecretaryAttendanceController.php:ro
+      - /srv/latina/overrides/SecretaryAttendanceUseCases.php:/var/www/html/modules/Tenant/Modules/Classroom/UseCases/SecretaryAttendanceUseCases.php:ro
+      - /srv/latina/overrides/SecretaryAttendanceRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/SecretaryAttendanceRepository.php:ro
+      - /srv/latina/overrides/DpiConfigController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/DpiConfigController.php:ro
+      - /srv/latina/overrides/DpiConfigUseCases.php:/var/www/html/modules/Tenant/Modules/Classroom/UseCases/DpiConfigUseCases.php:ro
+      - /srv/latina/overrides/DpiConfigRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/DpiConfigRepository.php:ro
+      - /srv/latina/overrides/tenant_routes.php:/var/www/html/modules/Tenant/routes.php:ro
+      - /srv/latina/overrides/MeritOrderHelper.php:/var/www/html/modules/Tenant/Modules/MeritOrder/Helpers/MeritOrderHelper.php:ro
+      - /srv/latina/overrides/MeritOrderRepository.php:/var/www/html/modules/Tenant/Modules/MeritOrder/Repositories/MeritOrderRepository.php:ro
+      - /srv/latina/overrides/MeritOrderTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/MeritOrderTemplate.php:ro
+      - /srv/latina/overrides/merit-order.blade.php:/var/www/html/resources/views/exports/merit-order.blade.php:ro
+      - /srv/latina/overrides/DpiReportController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/DpiReportController.php:ro
+      - /srv/latina/overrides/DpiReportUseCases.php:/var/www/html/modules/Tenant/Modules/Classroom/UseCases/DpiReportUseCases.php:ro
+      - /srv/latina/overrides/DpiReportRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/DpiReportRepository.php:ro
+      - /srv/latina/overrides/DpiReportTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/DpiReportTemplate.php:ro
+      - /srv/latina/overrides/dpi-report.blade.php:/var/www/html/resources/views/exports/dpi-report.blade.php:ro
+      - /srv/latina/overrides/ReportCardController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/ReportCardController.php:ro
+      - /srv/latina/overrides/ReportCardUseCases.php:/var/www/html/modules/Tenant/Modules/Classroom/UseCases/ReportCardUseCases.php:ro
+      - /srv/latina/overrides/ReportCardRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/ReportCardRepository.php:ro
+      - /srv/latina/overrides/ReportCardTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/ReportCardTemplate.php:ro
+      - /srv/latina/overrides/report-card.blade.php:/var/www/html/resources/views/exports/report-card.blade.php:ro
+      - /srv/latina/overrides/HistoryHelper.php:/var/www/html/modules/Tenant/Modules/Management/Helpers/HistoryHelper.php:ro
+      - /srv/latina/overrides/HistoryRepository.php:/var/www/html/modules/Tenant/Modules/Management/Repositories/HistoryRepository.php:ro
+      - /srv/latina/overrides/HistoryTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/HistoryTemplate.php:ro
+      - /srv/latina/overrides/history.blade.php:/var/www/html/resources/views/exports/history.blade.php:ro
+      - /srv/latina/overrides/StudyProgramController.php:/var/www/html/modules/Tenant/Modules/Management/Controllers/StudyProgramController.php:ro
+      - /srv/latina/overrides/StudyProgramUseCases.php:/var/www/html/modules/Tenant/Modules/Management/UseCases/StudyProgramUseCases.php:ro
+      - /srv/latina/overrides/StudyProgramHelper.php:/var/www/html/modules/Tenant/Modules/Management/Helpers/StudyProgramHelper.php:ro
+      - /srv/latina/overrides/StudyProgramRepository.php:/var/www/html/modules/Tenant/Modules/Management/Repositories/StudyProgramRepository.php:ro
+      - /srv/latina/overrides/CurriculumPlanTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/CurriculumPlanTemplate.php:ro
+      - /srv/latina/overrides/curriculum-plan.blade.php:/var/www/html/resources/views/exports/curriculum-plan.blade.php:ro
+      - /srv/latina/overrides/CurriculumProgressTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/CurriculumProgressTemplate.php:ro
+      - /srv/latina/overrides/curriculum-progress.blade.php:/var/www/html/resources/views/exports/curriculum-progress.blade.php:ro
+      - /srv/latina/overrides/RegistrationHelper.php:/var/www/html/modules/Tenant/Modules/Management/Helpers/RegistrationHelper.php:ro
+      - /srv/latina/overrides/RegistrationController.php:/var/www/html/modules/Tenant/Modules/Management/Controllers/RegistrationController.php:ro
+      - /srv/latina/overrides/RegistrationUseCases.php:/var/www/html/modules/Tenant/Modules/Management/UseCases/RegistrationUseCases.php:ro
+      - /srv/latina/overrides/ConsolidatedRegistrationTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/ConsolidatedRegistrationTemplate.php:ro
+      - /srv/latina/overrides/StudentAttendanceTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/StudentAttendanceTemplate.php:ro
+      - /srv/latina/overrides/student-attendance.blade.php:/var/www/html/resources/views/exports/student-attendance.blade.php:ro
+      - /srv/latina/overrides/AttendanceSummaryTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/AttendanceSummaryTemplate.php:ro
+      - /srv/latina/overrides/attendance-summary.blade.php:/var/www/html/resources/views/exports/attendance-summary.blade.php:ro
+      - /srv/latina/overrides/Comment.php:/var/www/html/modules/Tenant/Modules/Classroom/Models/Comment.php:ro
+      - /srv/latina/overrides/CommentHelper.php:/var/www/html/modules/Tenant/Modules/Classroom/Helpers/CommentHelper.php:ro
+      - /srv/latina/overrides/CommentRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/CommentRepository.php:ro
+      - /srv/latina/overrides/PublicationHelper.php:/var/www/html/modules/Tenant/Modules/Classroom/Helpers/PublicationHelper.php:ro
+      - /srv/latina/overrides/PublicationRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/PublicationRepository.php:ro
+      - /srv/latina/overrides/PublicationController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/PublicationController.php:ro
+      - /srv/latina/overrides/PublicationUseCases.php:/var/www/html/modules/Tenant/Modules/Classroom/UseCases/PublicationUseCases.php:ro
+      - /srv/latina/overrides/EvaluationRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/EvaluationRepository.php:ro
+      - /srv/latina/overrides/evaluation-record.blade.php:/var/www/html/resources/views/exports/evaluation-record.blade.php:ro
+      - /srv/latina/overrides/evaluation-record-wide.blade.php:/var/www/html/resources/views/exports/evaluation-record-wide.blade.php:ro
+      - /srv/latina/overrides/evaluation-record-styles.blade.php:/var/www/html/resources/views/exports/partials/evaluation-record-styles.blade.php:ro
+      - /srv/latina/overrides/ClassroomRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/ClassroomRepository.php:ro
+      - /srv/latina/overrides/HomeTeacherRepository.php:/var/www/html/modules/Tenant/Modules/Home/Repositories/HomeTeacherRepository.php:ro
+      - /srv/latina/overrides/ScheduleRepository.php:/var/www/html/modules/Tenant/Modules/Schedule/Repositories/ScheduleRepository.php:ro
     depends_on:
       php: { condition: service_healthy }
 
@@ -61,25 +353,25 @@ services:
     image: mysql:8.0
     restart: unless-stopped
     ports:
-      - "127.0.0.1:3306:3306"     # accesible DENTRO del VPS; nunca desde internet.
+      - "127.0.0.1:3307:3306"     # accesible DENTRO del VPS; nunca desde internet.
                                   # Navicat/DBeaver se conectan por túnel SSH.
     environment:
-      MYSQL_ROOT_PASSWORD: "xIdbzIGAjHmmzf9400OjShJ4dq5dmw3O"
-      MYSQL_DATABASE: "academico_iestp_illimo_tenant"
-      MYSQL_USER: "latina_iestp-illimo"
-      MYSQL_PASSWORD: "TmMIFjSbURh9fAT6qwsf05tLKdIQeQG2"
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD}"
+      MYSQL_DATABASE: "academico_iestp_enrique_lopez_albujar_tenant"
+      MYSQL_USER: "latina_iestp-enrique-lopez"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD}"
     volumes:
       - /srv/latina/data/mysql:/var/lib/mysql       # bind mount: sobrevive a Docker
       - ./mysql-init:/docker-entrypoint-initdb.d:ro # crea la BD de auditoría
     command: >
       --default-authentication-plugin=caching_sha2_password
-      --innodb-buffer-pool-size=6007M
+      --innodb-buffer-pool-size=6006M
       --max-connections=500
     # Por TCP y no por socket: al inicializar, la imagen levanta un servidor
     # temporal SIN red que ya responde por socket; con «localhost» el servicio
     # quedaba healthy, ese servidor se apagaba y lo siguiente fallaba.
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pxIdbzIGAjHmmzf9400OjShJ4dq5dmw3O"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD}"]
       interval: 10s
       timeout: 5s
       retries: 12

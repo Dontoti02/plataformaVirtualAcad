@@ -1,1 +1,878 @@
-import{aH as p,d as Q,l as L,J as x,o as a,c as r,s as _,b as A,w as g,q as N,ay as X,F as d,a as v,n as i,y,W,K as Y,I as O,B as R,L as K,a9 as P,aa as D,t as Z,aw as ee,a0 as te,a1 as ae,D as se}from"./index-8c561bc9.js";import{V as T}from"./VTooltip-fbe42811.js";import{V as ne}from"./VAlert-48fed47d.js";class re{static async getEvaluationGroupList(o){return await p.get(`/tenant/evaluation-group/list/${o}`)}static async updateEvaluationGroup(o){return await p.post("/tenant/evaluation-group/set",o)}static async getCapacityList(o){return await p.get(`/tenant/capacity/list/${o}`)}static async getCapacityIndicatorList(o){return await p.get(`/tenant/capacity/list/${o}`)}static async getNotesList(o){return await p.post("/tenant/note/list",o)}static async getEvaluationRecord(o,m){return await p.post("/tenant/note/report",{classroom_id:o,capacity_id:m})}static async updateRecoveryScores(o){return await p.post("/tenant/note/save-recovery",{notes:o})}static async downloadEvaluationRecord(o,m,b){const E=b!=null&&b.wide?"evaluation-record-wide":"evaluation-record",k=b!=null&&b.capacity_id?`&capacity_id=${b.capacity_id}`:"";return await p.getBlob(`/tenant/export/execute/${E}/${o}?classroom_id=${m}${k}`)}static async createCapacity(o){return await p.post("/tenant/capacity/create",o)}static async updateCapacity(o,m){return await p.put(`/tenant/capacity/update/${o}`,m)}static async createCapacityWithIndicators(o){return await p.post("/tenant/capacity/create/with-indicators",o)}static async updateCapacityWithIndicators(o,m){return await p.put(`/tenant/capacity/update/with-indicators/${o}`,m)}static async deleteCapacity(o){return await p.delete(`/tenant/capacity/delete/${o}`)}static async sortCapacity(o,m){return await p.put(`/tenant/capacity/sort/${o}/${m}`)}static async createIndicator(o){return await p.post("/tenant/capacity/create/indicator",o)}static async updateIndicator(o,m){return await p.put(`/tenant/capacity/update/indicator/${o}`,m)}static async deleteIndicator(o){return await p.delete(`/tenant/capacity/delete/indicator/${o}`)}static async sortIndicator(o,m){return await p.put(`/tenant/capacity/sort/indicator/${o}/${m}`)}}const C=$=>(te("data-v-b7a48be8"),$=$(),ae(),$),oe={class:"text-overline text-medium-emphasis",style:{"line-height":"1.66"}},ce={class:"font-weight-bold"},le={class:"text-caption"},ie={class:"font-weight-bold"},ue={key:0,class:"recovery-toolbar px-4 py-3"},de={class:"d-flex flex-wrap align-center justify-space-between gap-3"},pe=C(()=>i("div",null,[i("div",{class:"text-subtitle-2 font-weight-bold"}," Recuperaciones pendientes "),i("div",{class:"text-caption text-medium-emphasis"}," Completa las notas de recuperación de todos los estudiantes desaprobados y guarda los cambios. ")],-1)),ye={key:1,class:"record-grid"},ve={class:"record-table"},me=C(()=>i("th",{rowspan:"4",class:"col-number sticky-left-1"},"N°",-1)),_e=C(()=>i("th",{rowspan:"4",class:"col-student sticky-left-2 cell-student"}," ESTUDIANTE ",-1)),he=["colspan"],be=C(()=>i("th",{rowspan:"4",class:"col-final sticky-right"},"PROMEDIO FINAL",-1)),fe=["colspan"],ge=["colspan"],we=C(()=>i("th",{rowspan:"2",class:"col-average"},"LOGRO",-1)),xe=C(()=>i("th",{rowspan:"2",class:"col-average"},"RECUPERACIÓN",-1)),ke={class:"col-number sticky-left-1"},Ne={class:"col-student sticky-left-2 cell-student"},$e={class:"col-average font-weight-bold"},Ce={class:"col-average recovery-cell"},Ee={key:0,class:"text-medium-emphasis"},Re={key:2,class:"text-medium-emphasis"},Ie={class:"col-final sticky-right font-weight-bold"},Se={key:0},Ve=["colspan"],Ae={key:2,class:"pa-8 text-center text-medium-emphasis"},Te=Q({__name:"EvaluationControlTable",props:{record:null,enableEditing:{type:Boolean}},setup($){const o=$,m=11,b=L({}),E=L(!0),k=L(null),f=x(()=>{var c;return(((c=o.record)==null?void 0:c.capacities)??[]).map(t=>{const e=t.indicators.map(s=>({...s,screenSpan:s.contents.length+2}));return{...t,indicators:e,screenSpan:e.reduce((s,l)=>s+l.screenSpan,0)}})}),I=x(()=>{var c;return((c=o.record)==null?void 0:c.students)??[]}),q=x(()=>3+f.value.reduce((c,t)=>c+t.screenSpan,0)),G=x(()=>{const c=o.record;return c?Object.entries(c.classroomColumns).map(([t,e])=>({label:e,value:c.classroomRows[t]??"-"})):[]}),H=x(()=>f.value.some(c=>c.indicators.length>0)),j=x(()=>f.value.map(c=>({short:c.short,name:c.name,indicators:c.indicators.map(t=>({label:t.label,name:t.name}))}))),U=(c,t)=>`${c}-${t}`,S=c=>{const t=Number(c);return Number.isFinite(t)&&t<m},V=(c,t)=>{const e=U(c.number,t);if(e in b.value)return b.value[e];const s=c.capacityRecoverScores;if(!s)return null;const l=f.value.find(u=>u.indicators.some(n=>n.id===t));if(!Array.isArray(s)&&typeof s=="object"){const u=s[t]??s[String(t)];if(u!==void 0)return u==="-"?null:Number(u);if(l){const n=s[l.id]??s[String(l.id)];if(n!==void 0){if(typeof n=="string"||typeof n=="number")return n==="-"?null:Number(n);if(typeof n=="object"&&n!==null){const h=n[t];if(h!==void 0)return h==="-"?null:Number(h)}}}}if(Array.isArray(s)&&l){const u=s.find(n=>[n==null?void 0:n.id,n==null?void 0:n.capacityId].includes(l.id));if(u&&Array.isArray(u.indicators)){const n=u.indicators.find(w=>[w==null?void 0:w.id,w==null?void 0:w.indicatorId].includes(t)),h=(n==null?void 0:n.score)??(n==null?void 0:n.value)??(n==null?void 0:n.recoverScore);return h==="-"?null:h??null}}return null},J=(c,t,e)=>{const s=c.indicators[t];if(!S(s))return;const l=U(c.number,t);let u=null;if(e!==null&&e!==""){const n=Number(e);Number.isFinite(n)&&(u=n)}b.value[l]=u,E.value=!1,k.value=null},B=x(()=>{const c=[];for(const t of I.value)for(const e of f.value)for(const s of e.indicators){const l=t.indicators[s.id];S(l)&&c.push({id:t.id,studentNumber:t.number,capacityId:e.id,indicatorId:s.id,logro:Number(l),recovery:V(t,s.id)})}return c}),F=x(()=>!E.value||B.value.some(c=>{const t=c.recovery;return t===null||!Number.isFinite(Number(t))||Number(t)<0||Number(t)>20})),z=x(()=>F.value?B.value.every(c=>{const t=c.recovery;return t!==null&&Number.isFinite(Number(t))&&Number(t)>=0&&Number(t)<=20}):!1),M=()=>{if(k.value=null,!F.value)return;if(!z.value){k.value="Completa la recuperación de todos los estudiantes desaprobados con una nota válida entre 0 y 20.";return}const c=B.value.map(t=>({studentId:t.id,capacityId:t.capacityId,value:Number(t.recovery)}));re.updateRecoveryScores(c).then(()=>{E.value=!0,console.log("Recuperaciones guardadas exitosamente.");for(const t of I.value){const e=[];for(const s of f.value){const l=[];for(const u of s.indicators){const n=Number(t.indicators[u.id]),h=Number(V(t,u.id)),w=S(n)?h:n;Number.isFinite(w)&&l.push(w)}if(l.length>0){const u=l.reduce((n,h)=>n+h,0)/l.length;Number.isFinite(u)&&e.push(u)}}t.final=e.length>0?(e.reduce((s,l)=>s+l,0)/e.length).toFixed(2):"-"}}).catch(t=>{console.error("Error al guardar recuperaciones:",t),k.value="Ocurrió un error al guardar las recuperaciones. Por favor, inténtalo nuevamente."})};return(c,t)=>(a(),r("div",null,[_(G).length?(a(),A(K,{key:0,class:"mb-4"},{default:g(()=>[N(X,{class:"d-flex flex-wrap gap-6 py-4 align-center"},{default:g(()=>[(a(!0),r(d,null,v(_(G),e=>(a(),r("div",{key:e.label,class:"flex-grow-1"},[i("div",oe,y(e.label),1),i("div",ce,y(e.value),1)]))),128)),_(j).length?(a(),A(T,{key:0,location:"top","max-width":"380","content-class":"legend-tooltip"},{activator:g(({props:e})=>[N(W,Y(e,{class:"text-none",variant:"outlined","prepend-icon":"mdi-help-circle-outline",text:"Leyenda"}),null,16)]),default:g(()=>[i("div",le,[(a(!0),r(d,null,v(_(j),e=>(a(),r("div",{key:e.short,class:"mb-2"},[i("span",ie,y(e.short)+":",1),O(" "+y(e.name)+" ",1),(a(!0),r(d,null,v(e.indicators,s=>(a(),r("div",{key:s.label,class:"ps-4 text-medium-emphasis"},y(s.label)+": "+y(s.name),1))),128))]))),128))])]),_:1})):R("",!0)]),_:1})]),_:1})):R("",!0),N(K,null,{default:g(()=>[_(F)?(a(),r("div",ue,[i("div",de,[pe,N(W,{color:"primary","prepend-icon":"mdi-content-save",disabled:!_(z),onClick:M},{default:g(()=>[O(" Guardar recuperaciones ")]),_:1},8,["disabled"])]),k.value?(a(),A(ne,{key:0,type:"warning",variant:"tonal",density:"compact",class:"mt-3"},{default:g(()=>[O(y(k.value),1)]),_:1})):R("",!0)])):R("",!0),_(H)?(a(),r("div",ye,[i("table",ve,[i("thead",null,[i("tr",null,[me,_e,(a(!0),r(d,null,v(_(f),e=>(a(),r("th",{key:`c-${e.id}`,colspan:e.screenSpan,class:"group-capacity"},y(e.short)+". "+y(e.name),9,he))),128)),be]),i("tr",null,[(a(!0),r(d,null,v(_(f),e=>(a(),r(d,{key:`i-${e.id}`},[(a(!0),r(d,null,v(e.indicators,s=>(a(),r("th",{key:`i-${s.id}`,colspan:s.screenSpan,class:"group-indicator"},[N(T,{text:s.name,location:"top"},{activator:g(({props:l})=>[i("span",P(D(l)),y(s.label),17)]),_:2},1032,["text"])],8,fe))),128))],64))),128))]),i("tr",null,[(a(!0),r(d,null,v(_(f),e=>(a(),r(d,{key:`w-${e.id}`},[(a(!0),r(d,null,v(e.indicators,s=>(a(),r(d,{key:`w-${s.id}`},[(a(!0),r(d,null,v(s.weeks,(l,u)=>(a(),r("th",{key:`w-${s.id}-${u}`,colspan:l.span,class:"col-score"},[N(T,{text:l.title,location:"top"},{activator:g(({props:n})=>[i("span",P(D(n)),y(l.label),17)]),_:2},1032,["text"])],8,ge))),128)),we,xe],64))),128))],64))),128))]),i("tr",null,[(a(!0),r(d,null,v(_(f),e=>(a(),r(d,{key:`t-${e.id}`},[(a(!0),r(d,null,v(e.indicators,s=>(a(),r(d,{key:`t-${s.id}`},[(a(!0),r(d,null,v(s.weeks,(l,u)=>(a(),r(d,{key:`t-${s.id}-${u}`},[(a(!0),r(d,null,v(l.contents,n=>(a(),r("th",{key:`t-${n.id}`,class:"col-score text-medium-emphasis"},[N(T,{text:n.title,location:"top"},{activator:g(({props:h})=>[i("span",P(D(h)),y(n.label),17)]),_:2},1032,["text"])]))),128))],64))),128))],64))),128))],64))),128))])]),i("tbody",null,[(a(!0),r(d,null,v(_(I),e=>(a(),r("tr",{key:e.number,class:Z({striped:e.number%2!==0})},[i("td",ke,y(e.number),1),i("td",Ne,y(e.name),1),(a(!0),r(d,null,v(_(f),s=>(a(),r(d,{key:`r-${s.id}`},[(a(!0),r(d,null,v(s.indicators,l=>(a(),r(d,{key:`r-${l.id}`},[(a(!0),r(d,null,v(l.contents,u=>(a(),r("td",{key:`r-${u}`,class:"col-score"},y(e.contents[u]??"-"),1))),128)),i("td",$e,y(e.indicators[l.id]??"-"),1),i("td",Ce,[o.enableEditing?S(e.indicators[l.id])?(a(),A(ee,{key:1,"model-value":V(e,l.id),type:"number",min:"0",max:"20",step:"1",density:"compact",variant:"outlined","hide-details":"",class:"recovery-input","onUpdate:modelValue":u=>J(e,l.id,u)},null,8,["model-value","onUpdate:modelValue"])):(a(),r("span",Re," - ")):(a(),r("span",Ee,y(V(e,l.id)??"-"),1))])],64))),128))],64))),128)),i("td",Ie,y(e.final),1)],2))),128)),_(I).length?R("",!0):(a(),r("tr",Se,[i("td",{colspan:_(q),class:"pa-8 text-center text-medium-emphasis"}," No hay estudiantes matriculados en esta unidad didáctica. ",8,Ve)]))])])])):(a(),r("div",Ae," Esta unidad didáctica todavía no tiene capacidades e indicadores registrados. "))]),_:1})]))}});const Oe=se(Te,[["__scopeId","data-v-b7a48be8"]]);export{Oe as E,re as a};
+import {
+  aH as api,
+  d as defineComponent,
+  l as ref,
+  J as computed,
+  G as watch,
+  h,
+  W as VBtn,
+  L as VCard,
+  ay as VCardText,
+  aw as VTextField,
+  aB as toast,
+  aA as confirmDialog,
+  a0 as pushScopeId,
+  a1 as popScopeId,
+  D as _export_sfc,
+} from "./index-8c561bc9.js";
+import { V as VTooltip } from "./VTooltip-fbe42811.js";
+import { V as VAlert } from "./VAlert-48fed47d.js";
+
+class EvaluationService {
+  static async getEvaluationGroupList(id) {
+    return await api.get(`/tenant/evaluation-group/list/${id}`);
+  }
+  static async updateEvaluationGroup(payload) {
+    return await api.post("/tenant/evaluation-group/set", payload);
+  }
+  static async getCapacityList(classroomId) {
+    return await api.get(`/tenant/capacity/list/${classroomId}`);
+  }
+  static async getCapacityIndicatorList(classroomId) {
+    return await api.get(`/tenant/capacity/list/${classroomId}`);
+  }
+  static async getNotesList(payload) {
+    return await api.post("/tenant/note/list", payload);
+  }
+  static async getEvaluationRecord(classroomId, capacityId) {
+    return await api.post("/tenant/note/report", { classroom_id: classroomId, capacity_id: capacityId });
+  }
+  static async updateRecoveryScores(notes) {
+    return await api.post("/tenant/note/save-recovery", { notes });
+  }
+  static async saveDirectGrades(classroomId, grades) {
+    return await api.post("/tenant/note/save-direct", { classroom_id: classroomId, grades });
+  }
+  static async clearStudent(classroomId, studentId) {
+    return await api.post("/tenant/note/clear-student", { classroom_id: classroomId, student_id: studentId });
+  }
+  static async downloadEvaluationRecord(format, classroomId, options) {
+    const endpoint = options != null && options.wide ? "evaluation-record-wide" : "evaluation-record";
+    const capParam = options != null && options.capacity_id ? `&capacity_id=${options.capacity_id}` : "";
+    const res = await api.getBlob(`/tenant/export/execute/${endpoint}/${format}?classroom_id=${classroomId}${capParam}`);
+    const ct = String((res && res.headers && res.headers["content-type"]) || "");
+    if (ct.includes("application/json") && res && res.data instanceof Blob) {
+      let msg = "No se pudo generar el reporte.";
+      try {
+        const parsed = JSON.parse(await res.data.text());
+        if (parsed && parsed.message) msg = parsed.message;
+      } catch {}
+      throw new Error(msg);
+    }
+    return res;
+  }
+  static async createCapacity(payload) {
+    return await api.post("/tenant/capacity/create", payload);
+  }
+  static async updateCapacity(id, payload) {
+    return await api.put(`/tenant/capacity/update/${id}`, payload);
+  }
+  static async createCapacityWithIndicators(payload) {
+    return await api.post("/tenant/capacity/create/with-indicators", payload);
+  }
+  static async updateCapacityWithIndicators(id, payload) {
+    return await api.put(`/tenant/capacity/update/with-indicators/${id}`, payload);
+  }
+  static async deleteCapacity(id) {
+    return await api.delete(`/tenant/capacity/delete/${id}`);
+  }
+  static async sortCapacity(id, position) {
+    return await api.put(`/tenant/capacity/sort/${id}/${position}`);
+  }
+  static async createIndicator(payload) {
+    return await api.post("/tenant/capacity/create/indicator", payload);
+  }
+  static async updateIndicator(id, payload) {
+    return await api.put(`/tenant/capacity/update/indicator/${id}`, payload);
+  }
+  static async deleteIndicator(id) {
+    return await api.delete(`/tenant/capacity/delete/indicator/${id}`);
+  }
+  static async sortIndicator(id, position) {
+    return await api.put(`/tenant/capacity/sort/indicator/${id}/${position}`);
+  }
+}
+
+const withScope = (fn) => {
+  pushScopeId("data-v-b7a48be8");
+  const out = fn();
+  popScopeId();
+  return out;
+};
+
+const PASSING_MIN = 13;
+const RECOVERY_MIN = 10;
+const round2 = (v) => Math.round((Number(v) + 1e-12) * 100) / 100;
+const hasAtMost2Decimals = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) && Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;
+};
+const formatDecimal = (v) => (Number.isFinite(Number(v)) ? String(round2(v)) : "-");
+
+const EvaluationControlTableDef = defineComponent({
+  __name: "EvaluationControlTable",
+  props: {
+    record: null,
+    classroomId: null,
+    enableEditing: { type: Boolean, default: false },
+  },
+  emits: ["updated"],
+  setup(props, { emit }) {
+    const localRecord = ref(props.record || null);
+    const recoverDraft = ref({});
+    const savingRecovery = ref(false);
+    const recoveryError = ref(null);
+
+    const directDraft = ref({});
+    const savingGrades = ref(false);
+    const gradesError = ref(null);
+    const clearingStudentId = ref(null);
+
+    watch(
+      () => props.record,
+      (nextVal) => {
+        localRecord.value = nextVal || null;
+        directDraft.value = {};
+        recoverDraft.value = {};
+        gradesError.value = null;
+        recoveryError.value = null;
+        clearingStudentId.value = null;
+      }
+    );
+
+    const effectiveClassroomId = computed(() => props.classroomId || localRecord.value?.classroomId || null);
+
+    const capacities = computed(() =>
+      (localRecord.value?.capacities ?? []).map((cap) => {
+        const indicators = (cap.indicators ?? []).map((ind) => ({
+          ...ind,
+          screenSpan: ind.contents.length + 2,
+        }));
+        return {
+          ...cap,
+          indicators,
+          screenSpan: indicators.reduce((sum, ind) => sum + ind.screenSpan, 0),
+        };
+      })
+    );
+
+    const students = computed(() => localRecord.value?.students ?? []);
+    const totalColSpan = computed(
+      () => (props.enableEditing ? 4 : 3) + capacities.value.reduce((acc, cap) => acc + cap.screenSpan, 0)
+    );
+
+    const metaItems = computed(() => {
+      const rec = localRecord.value;
+      if (!rec || !rec.classroomColumns) return [];
+      return Object.entries(rec.classroomColumns).map(([k, label]) => ({
+        label,
+        value: (rec.classroomRows && rec.classroomRows[k]) ?? "-",
+      }));
+    });
+
+    const hasIndicators = computed(() => capacities.value.some((cap) => cap.indicators.length > 0));
+
+    const directFieldMap = computed(() => {
+      const map = {};
+      for (const cap of capacities.value) {
+        for (const ind of cap.indicators) {
+          for (const wk of ind.weeks || []) {
+            for (const item of wk.contents || []) {
+              if (item && item.isGradeField && item.fieldId) {
+                map[String(item.id)] = {
+                  key: String(item.id),
+                  fieldId: Number(item.fieldId),
+                  label: item.label,
+                  title: item.title,
+                };
+              }
+            }
+          }
+        }
+      }
+      return map;
+    });
+
+    const hasDirectFields = computed(() => Object.keys(directFieldMap.value).length > 0);
+
+    const legendItems = computed(() =>
+      capacities.value.map((cap) => ({
+        short: cap.short,
+        name: cap.name,
+        indicators: cap.indicators.map((ind) => ({ label: ind.label, name: ind.name })),
+      }))
+    );
+
+    const needsRecovery = (val) => {
+      if (val === null || val === undefined || val === "-" || val === "") return false;
+      const num = Number(val);
+      return Number.isFinite(num) && num >= RECOVERY_MIN && num < PASSING_MIN;
+    };
+
+    const isBelowRecoveryFloor = (val) => {
+      if (val === null || val === undefined || val === "-" || val === "") return false;
+      const num = Number(val);
+      return Number.isFinite(num) && num < RECOVERY_MIN;
+    };
+
+    const isCapacityRecoveryEligible = (student, cap, ind) => {
+      const indVal = student?.indicators?.[ind.id];
+      const capVal = student?.capacities?.[cap.id];
+      return needsRecovery(indVal) && (capVal === undefined || capVal === "-" || needsRecovery(capVal));
+    };
+
+    const getSavedDirectStr = (student, colKey) => {
+      const raw = student?.contents?.[colKey];
+      if (raw === null || raw === undefined || raw === "-" || raw === "") return "";
+      return String(raw);
+    };
+
+    const directDraftKey = (studentId, colKey) => `${studentId}|${colKey}`;
+
+    const getDirectInputStr = (student, colKey) => {
+      const key = directDraftKey(student.id, colKey);
+      return key in directDraft.value ? directDraft.value[key] : getSavedDirectStr(student, colKey);
+    };
+
+    const isDirectDirty = (student, colKey) => directDraftKey(student.id, colKey) in directDraft.value;
+
+    const isDirectStrValid = (str) => {
+      if (str === "") return true;
+      const num = Number(str);
+      return Number.isFinite(num) && num >= 0 && num <= 20 && hasAtMost2Decimals(num);
+    };
+
+    const setDirectInput = (student, colKey, val) => {
+      const key = directDraftKey(student.id, colKey);
+      const str = val === null || val === undefined ? "" : String(val).trim();
+      const saved = getSavedDirectStr(student, colKey);
+      if (str === saved) {
+        delete directDraft.value[key];
+      } else {
+        directDraft.value[key] = str;
+      }
+      gradesError.value = null;
+    };
+
+    const dirtyDirectList = computed(() => {
+      const list = [];
+      for (const [k, raw] of Object.entries(directDraft.value)) {
+        const sep = k.indexOf("|");
+        const studentId = Number(k.slice(0, sep));
+        const colKey = k.slice(sep + 1);
+        const meta = directFieldMap.value[colKey];
+        if (!meta) continue;
+        const valid = isDirectStrValid(raw);
+        list.push({
+          studentId,
+          colKey,
+          fieldId: meta.fieldId,
+          value: raw === "" ? null : Number(raw),
+          valid,
+        });
+      }
+      return list;
+    });
+
+    const hasDirtyGrades = computed(() => dirtyDirectList.value.length > 0);
+    const allDirtyGradesValid = computed(() => dirtyDirectList.value.every((entry) => entry.valid));
+
+    const getColumnNumericScore = (student, colKey) => {
+      const key = String(colKey);
+      if (key in directFieldMap.value) {
+        const str = getDirectInputStr(student, key);
+        if (str === "") return null;
+        const num = Number(str);
+        return Number.isFinite(num) && num >= 0 && num <= 20 ? num : null;
+      }
+      const raw = student?.contents?.[colKey];
+      if (raw === null || raw === undefined || raw === "-" || raw === "") return null;
+      const num = Number(raw);
+      return Number.isFinite(num) ? num : null;
+    };
+
+    const displayIndicatorLogro = (student, ind) => {
+      if (!hasDirtyGrades.value) {
+        const saved = student?.indicators?.[ind.id];
+        return saved === null || saved === undefined || saved === "" ? "-" : String(saved);
+      }
+      const vals = [];
+      for (const colKey of ind.contents || []) {
+        const num = getColumnNumericScore(student, colKey);
+        if (num !== null) vals.push(num);
+      }
+      if (vals.length === 0) return "-";
+      const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+      return formatDecimal(avg);
+    };
+
+    const recoverDraftKey = (studentId, capId) => `${studentId}|${capId}`;
+
+    const getSavedRecoverStr = (student, capId) => {
+      const map = student?.capacityRecoverScores;
+      if (!map || Array.isArray(map) || typeof map !== "object") return "";
+      const byCap = map[capId] ?? map[String(capId)];
+      if (byCap === null || byCap === undefined || byCap === "-" || byCap === "") return "";
+      if (typeof byCap === "string" || typeof byCap === "number") return String(byCap);
+      return "";
+    };
+
+    const getRecoverInputStr = (student, capId) => {
+      const key = recoverDraftKey(student.id, capId);
+      return key in recoverDraft.value ? recoverDraft.value[key] : getSavedRecoverStr(student, capId);
+    };
+
+    const isRecoverStrValid = (str) => {
+      if (str === "") return true;
+      const num = Number(str);
+      return Number.isFinite(num) && num >= 0 && num <= 20 && hasAtMost2Decimals(num);
+    };
+
+    const getRecoverValue = (student, capIdOrIndId, isCap = false) => {
+      if (isCap) {
+        const s = getRecoverInputStr(student, capIdOrIndId);
+        return s === "" ? null : Number(s);
+      }
+      const cap = capacities.value.find((c) => c.indicators.some((i) => i.id === capIdOrIndId));
+      if (!cap) return null;
+      const s = getRecoverInputStr(student, cap.id);
+      return s === "" ? null : Number(s);
+    };
+
+    const setRecoverInput = (student, capId, val) => {
+      const key = recoverDraftKey(student.id, capId);
+      const str = val === null || val === undefined ? "" : String(val).trim();
+      const saved = getSavedRecoverStr(student, capId);
+      if (str === saved) {
+        delete recoverDraft.value[key];
+      } else {
+        recoverDraft.value[key] = str;
+      }
+      recoveryError.value = null;
+    };
+
+    const dirtyRecoveryList = computed(() => {
+      const list = [];
+      for (const [k, raw] of Object.entries(recoverDraft.value)) {
+        const sep = k.indexOf("|");
+        const studentId = Number(k.slice(0, sep));
+        const capacityId = Number(k.slice(sep + 1));
+        list.push({
+          studentId,
+          capacityId,
+          value: raw === "" ? null : round2(raw),
+          valid: isRecoverStrValid(raw),
+        });
+      }
+      return list;
+    });
+
+    const hasDirtyRecoveries = computed(() => dirtyRecoveryList.value.length > 0);
+
+    const displayFinalScore = (student) => {
+      if (!hasDirtyGrades.value && !hasDirtyRecoveries.value) {
+        return student?.final ?? "-";
+      }
+      const capAvgs = [];
+      for (const cap of capacities.value) {
+        const indVals = [];
+        for (const ind of cap.indicators) {
+          const logroStr = displayIndicatorLogro(student, ind);
+          if (logroStr === "-") continue;
+          const logroNum = Number(logroStr);
+          if (!Number.isFinite(logroNum)) continue;
+          indVals.push(logroNum);
+        }
+        if (indVals.length > 0) {
+          const baseCapAvg = round2(indVals.reduce((a, b) => a + b, 0) / indVals.length);
+          const recStr = getRecoverInputStr(student, cap.id);
+          const recNum = recStr !== "" && isRecoverStrValid(recStr) ? Number(recStr) : null;
+          const effective = needsRecovery(baseCapAvg) && recNum !== null ? recNum : baseCapAvg;
+          capAvgs.push(effective);
+        }
+      }
+      if (capAvgs.length === 0) return "-";
+      return formatDecimal(capAvgs.reduce((a, b) => a + b, 0) / capAvgs.length);
+    };
+
+    const showRecoveryToolbar = computed(() => hasDirtyRecoveries.value);
+    const canSaveRecovery = computed(
+      () => hasDirtyRecoveries.value && dirtyRecoveryList.value.every((item) => item.valid)
+    );
+
+    const discardRecoveries = () => {
+      recoverDraft.value = {};
+      recoveryError.value = null;
+    };
+
+    const saveRecovery = async () => {
+      recoveryError.value = null;
+      if (!hasDirtyRecoveries.value) return;
+      if (!canSaveRecovery.value) {
+        recoveryError.value =
+          "Verifica que las notas de recuperación ingresadas estén entre 0 y 20 (máximo 2 decimales).";
+        return;
+      }
+      const cid = effectiveClassroomId.value;
+      savingRecovery.value = true;
+      try {
+        await EvaluationService.updateRecoveryScores(
+          dirtyRecoveryList.value.map((item) => ({
+            studentId: item.studentId,
+            capacityId: item.capacityId,
+            value: item.value,
+          }))
+        );
+        if (cid) {
+          const recRes = await EvaluationService.getEvaluationRecord(cid);
+          localRecord.value = recRes.data;
+          emit("updated", recRes.data);
+        }
+        recoverDraft.value = {};
+        toast.success("Recuperaciones guardadas correctamente.");
+      } catch (err) {
+        recoveryError.value =
+          err?.message || "Ocurrió un error al guardar las recuperaciones. Por favor, inténtalo nuevamente.";
+        toast.error(err);
+      } finally {
+        savingRecovery.value = false;
+      }
+    };
+
+    const saveDirectGrades = async () => {
+      gradesError.value = null;
+      if (!hasDirtyGrades.value) return;
+      if (!allDirtyGradesValid.value) {
+        gradesError.value = "Todas las notas ingresadas deben estar entre 0 y 20 con máximo 2 decimales (o vacías si no se usarán).";
+        return;
+      }
+      const cid = effectiveClassroomId.value;
+      if (!cid) {
+        gradesError.value = "No se pudo identificar la unidad didáctica.";
+        return;
+      }
+      savingGrades.value = true;
+      try {
+        const res = await EvaluationService.saveDirectGrades(
+          cid,
+          dirtyDirectList.value.map((item) => ({
+            studentId: item.studentId,
+            fieldId: item.fieldId,
+            value: item.value,
+          }))
+        );
+        localRecord.value = res.data;
+        directDraft.value = {};
+        emit("updated", res.data);
+        toast.success("Notas guardadas y promedios actualizados correctamente.");
+      } catch (err) {
+        gradesError.value = err?.message || "No se pudieron guardar las notas.";
+        toast.error(err);
+      } finally {
+        savingGrades.value = false;
+      }
+    };
+
+    const discardDirectGrades = () => {
+      directDraft.value = {};
+      gradesError.value = null;
+    };
+
+    const rowHasSavedData = (stu) => {
+      if (!stu) return false;
+      if (stu.final !== null && stu.final !== undefined && stu.final !== "-") return true;
+      if (Object.values(stu.contents || {}).some((v) => v !== null && v !== undefined && v !== "-")) return true;
+      if (Object.values(stu.indicators || {}).some((v) => v !== null && v !== undefined && v !== "-")) return true;
+      if (Object.values(stu.capacityRecoverScores || {}).some((v) => v !== null && v !== undefined && v !== "-")) return true;
+      return false;
+    };
+
+    const rowHasDraftData = (stu) => {
+      if (!stu) return false;
+      const prefix = `${stu.id}|`;
+      return (
+        Object.keys(directDraft.value).some((k) => k.startsWith(prefix)) ||
+        Object.keys(recoverDraft.value).some((k) => k.startsWith(prefix))
+      );
+    };
+
+    const clearStudentRow = async (stu) => {
+      const hasSaved = rowHasSavedData(stu);
+      const hasDraft = rowHasDraftData(stu);
+      if (!hasSaved && !hasDraft) return;
+      const confirmed = await confirmDialog({
+        title: "Borrar registros de la fila",
+        content: `¿Estás seguro de borrar todos los registros de notas de ${stu.name} en esta unidad didáctica?`,
+      });
+      if (!confirmed) return;
+
+      const prefix = `${stu.id}|`;
+      for (const k of Object.keys(directDraft.value)) {
+        if (k.startsWith(prefix)) delete directDraft.value[k];
+      }
+      for (const k of Object.keys(recoverDraft.value)) {
+        if (k.startsWith(prefix)) delete recoverDraft.value[k];
+      }
+
+      if (!hasSaved) {
+        toast.info("Se limpiaron los cambios sin guardar de la fila.");
+        return;
+      }
+
+      const cid = effectiveClassroomId.value;
+      if (!cid) {
+        gradesError.value = "No se pudo identificar la unidad didáctica.";
+        return;
+      }
+
+      clearingStudentId.value = stu.id;
+      try {
+        const res = await EvaluationService.clearStudent(cid, stu.id);
+        localRecord.value = res.data;
+        emit("updated", res.data);
+        toast.success(`Registros de ${stu.name} eliminados correctamente.`);
+      } catch (err) {
+        toast.error(err);
+      } finally {
+        clearingStudentId.value = null;
+      }
+    };
+
+    return () =>
+      h("div", null, [
+        metaItems.value.length
+          ? h(VCard, { class: "mb-4" }, {
+              default: () =>
+                h(VCardText, { class: "d-flex flex-wrap gap-6 py-4 align-center" }, {
+                  default: () => [
+                    ...metaItems.value.map((m) =>
+                      h("div", { key: m.label, class: "flex-grow-1" }, [
+                        h("div", { class: "text-overline text-medium-emphasis", style: { "line-height": "1.66" } }, m.label),
+                        h("div", { class: "font-weight-bold" }, m.value),
+                      ])
+                    ),
+                    legendItems.value.length
+                      ? h(
+                          VTooltip,
+                          { location: "top", "max-width": "380", "content-class": "legend-tooltip" },
+                          {
+                            activator: ({ props: actProps }) =>
+                              h(VBtn, {
+                                ...actProps,
+                                class: "text-none",
+                                variant: "outlined",
+                                "prepend-icon": "mdi-help-circle-outline",
+                                text: "Leyenda",
+                              }),
+                            default: () =>
+                              h("div", { class: "text-caption" }, legendItems.value.map((cap) =>
+                                h("div", { key: cap.short, class: "mb-2" }, [
+                                  h("span", { class: "font-weight-bold" }, `${cap.short}:`),
+                                  ` ${cap.name} `,
+                                  ...cap.indicators.map((ind) =>
+                                    h("div", { key: ind.label, class: "ps-4 text-medium-emphasis" }, `${ind.label}: ${ind.name}`)
+                                  ),
+                                ])
+                              )),
+                          }
+                        )
+                      : null,
+                  ],
+                }),
+            })
+          : null,
+
+        h(VCard, null, {
+          default: () => [
+            props.enableEditing && hasDirectFields.value && !hasDirtyGrades.value
+              ? withScope(() =>
+                  h("div", { class: "grade-hint-bar px-4 py-2 text-caption text-medium-emphasis d-flex align-center gap-2" }, [
+                    h("span", null, "Ingresa notas (0–20, hasta 2 decimales) en los campos habilitados que decidas utilizar por indicador. Las casillas vacías no promedian; aprobatoria ≥ 13 y recuperación opcional solo entre 10 y < 13."),
+                  ])
+                )
+              : null,
+
+            props.enableEditing && hasDirtyGrades.value
+              ? withScope(() =>
+                  h("div", { class: "grade-toolbar px-4 py-3" }, [
+                    h("div", { class: "d-flex flex-wrap align-center justify-space-between gap-3" }, [
+                      h("div", null, [
+                        h("div", { class: "text-subtitle-2 font-weight-bold" }, `Notas modificadas (${dirtyDirectList.value.length})`),
+                        h("div", { class: "text-caption text-medium-emphasis" }, "Los promedios mostrados se están precalculando en vivo. Haz clic en Guardar notas para registrar en el sistema."),
+                      ]),
+                      h("div", { class: "d-flex gap-2" }, [
+                        h(
+                          VBtn,
+                          {
+                            variant: "outlined",
+                            color: "secondary",
+                            class: "text-none",
+                            disabled: savingGrades.value,
+                            onClick: discardDirectGrades,
+                          },
+                          { default: () => "Descartar" }
+                        ),
+                        h(
+                          VBtn,
+                          {
+                            color: "primary",
+                            class: "text-none",
+                            "prepend-icon": "mdi-content-save",
+                            loading: savingGrades.value,
+                            disabled: !allDirtyGradesValid.value || savingGrades.value,
+                            onClick: saveDirectGrades,
+                          },
+                          { default: () => "Guardar notas" }
+                        ),
+                      ]),
+                    ]),
+                    gradesError.value
+                      ? h(
+                          VAlert,
+                          { type: "error", variant: "tonal", density: "compact", class: "mt-3" },
+                          { default: () => gradesError.value }
+                        )
+                      : null,
+                  ])
+                )
+              : null,
+
+            showRecoveryToolbar.value && props.enableEditing
+              ? withScope(() =>
+                  h("div", { class: "recovery-toolbar px-4 py-3" }, [
+                    h("div", { class: "d-flex flex-wrap align-center justify-space-between gap-3" }, [
+                      h("div", null, [
+                        h("div", { class: "text-subtitle-2 font-weight-bold" }, `Recuperaciones modificadas (${dirtyRecoveryList.value.length})`),
+                        h("div", { class: "text-caption text-medium-emphasis" }, "Solo aplica para notas entre 10 y menores a 13. Guarda únicamente las recuperaciones que hayas registrado o limpiado."),
+                      ]),
+                      h("div", { class: "d-flex gap-2" }, [
+                        h(
+                          VBtn,
+                          {
+                            variant: "outlined",
+                            color: "secondary",
+                            class: "text-none",
+                            disabled: savingRecovery.value,
+                            onClick: discardRecoveries,
+                          },
+                          { default: () => "Descartar" }
+                        ),
+                        h(
+                          VBtn,
+                          {
+                            color: "primary",
+                            class: "text-none",
+                            "prepend-icon": "mdi-content-save",
+                            loading: savingRecovery.value,
+                            disabled: !canSaveRecovery.value || savingRecovery.value,
+                            onClick: saveRecovery,
+                          },
+                          { default: () => "Guardar recuperaciones" }
+                        ),
+                      ]),
+                    ]),
+                    recoveryError.value
+                      ? h(
+                          VAlert,
+                          { type: "warning", variant: "tonal", density: "compact", class: "mt-3" },
+                          { default: () => recoveryError.value }
+                        )
+                      : null,
+                  ])
+                )
+              : null,
+
+            hasIndicators.value
+              ? withScope(() =>
+                  h("div", { class: "record-grid" }, [
+                    h("table", { class: "record-table" }, [
+                      h("thead", null, [
+                        h("tr", null, [
+                          h("th", { rowspan: "4", class: "col-number sticky-left-1" }, "N°"),
+                          h("th", { rowspan: "4", class: "col-student sticky-left-2 cell-student" }, "ESTUDIANTE"),
+                          ...capacities.value.map((cap) =>
+                            h("th", { key: `c-${cap.id}`, colspan: cap.screenSpan, class: "group-capacity" }, `${cap.short}. ${cap.name}`)
+                          ),
+                          h("th", { rowspan: "4", class: ["col-final", props.enableEditing ? "sticky-right-2" : "sticky-right"] }, "PROMEDIO FINAL"),
+                          props.enableEditing
+                            ? h("th", { rowspan: "4", class: "col-actions sticky-right-1" }, "BORRAR")
+                            : null,
+                        ]),
+                        h("tr", null, [
+                          ...capacities.value.flatMap((cap) =>
+                            cap.indicators.map((ind) =>
+                              h("th", { key: `i-${ind.id}`, colspan: ind.screenSpan, class: "group-indicator" }, [
+                                h(VTooltip, { text: ind.name, location: "top" }, {
+                                  activator: ({ props: actProps }) => h("span", actProps, ind.label),
+                                }),
+                              ])
+                            )
+                          ),
+                        ]),
+                        h("tr", null, [
+                          ...capacities.value.flatMap((cap) =>
+                            cap.indicators.flatMap((ind) => [
+                              ...(ind.weeks || []).map((wk, wIdx) =>
+                                h("th", { key: `w-${ind.id}-${wIdx}`, colspan: wk.span, class: "col-score" }, [
+                                  h(VTooltip, { text: wk.title, location: "top" }, {
+                                    activator: ({ props: actProps }) => h("span", actProps, wk.label),
+                                  }),
+                                ])
+                              ),
+                              h("th", { key: `l-${ind.id}`, rowspan: "2", class: "col-average" }, "LOGRO"),
+                              h("th", { key: `r-${ind.id}`, rowspan: "2", class: "col-average" }, "RECUPERACIÓN"),
+                            ])
+                          ),
+                        ]),
+                        h("tr", null, [
+                          ...capacities.value.flatMap((cap) =>
+                            cap.indicators.flatMap((ind) =>
+                              (ind.weeks || []).flatMap((wk) =>
+                                (wk.contents || []).map((cnt) =>
+                                  h("th", { key: `t-${cnt.id}`, class: "col-score text-medium-emphasis" }, [
+                                    h(VTooltip, { text: cnt.title, location: "top" }, {
+                                      activator: ({ props: actProps }) => h("span", actProps, cnt.label),
+                                    }),
+                                  ])
+                                )
+                              )
+                            )
+                          ),
+                        ]),
+                      ]),
+
+                      h("tbody", null, [
+                        ...students.value.map((stu) => {
+                          const finalStr = displayFinalScore(stu);
+                          const finalNum = Number(finalStr);
+                          const finalClass =
+                            finalStr !== "-" && Number.isFinite(finalNum)
+                              ? finalNum >= PASSING_MIN
+                                ? "text-success"
+                                : "text-error"
+                              : "";
+                          return h("tr", { key: stu.number, class: { striped: stu.number % 2 !== 0 } }, [
+                            h("td", { class: "col-number sticky-left-1" }, stu.number),
+                            h("td", { class: "col-student sticky-left-2 cell-student" }, stu.name),
+                            ...capacities.value.flatMap((cap) =>
+                              cap.indicators.flatMap((ind) => [
+                                ...(ind.contents || []).map((colKey) => {
+                                  const keyStr = String(colKey);
+                                  if (props.enableEditing && keyStr in directFieldMap.value) {
+                                    const strVal = getDirectInputStr(stu, keyStr);
+                                    const dirty = isDirectDirty(stu, keyStr);
+                                    const valid = isDirectStrValid(strVal);
+                                    return h("td", { key: `r-${colKey}`, class: "col-score grade-cell" }, [
+                                      h(VTextField, {
+                                        "model-value": strVal,
+                                        type: "number",
+                                        min: "0",
+                                        max: "20",
+                                        step: "0.01",
+                                        placeholder: "-",
+                                        density: "compact",
+                                        variant: "outlined",
+                                        "hide-details": "",
+                                        class: [
+                                          "grade-input",
+                                          dirty ? "grade-input--dirty" : "",
+                                          !valid ? "grade-input--invalid" : "",
+                                        ],
+                                        "onUpdate:modelValue": (val) => setDirectInput(stu, keyStr, val),
+                                      }),
+                                    ]);
+                                  }
+                                  return h("td", { key: `r-${colKey}`, class: "col-score" }, stu.contents?.[colKey] ?? "-");
+                                }),
+                                (() => {
+                                  const logroStr = displayIndicatorLogro(stu, ind);
+                                  const lNum = Number(logroStr);
+                                  const lClass =
+                                    logroStr !== "-" && Number.isFinite(lNum)
+                                      ? lNum >= PASSING_MIN
+                                        ? "text-success"
+                                        : "text-error"
+                                      : "";
+                                  return h("td", { key: `li-${ind.id}`, class: ["col-average font-weight-bold", lClass] }, logroStr);
+                                })(),
+                                h("td", { key: `ri-${ind.id}`, class: "col-average recovery-cell" }, [
+                                  props.enableEditing
+                                    ? isCapacityRecoveryEligible(stu, cap, ind)
+                                      ? h(VTextField, {
+                                          key: 1,
+                                          "model-value": getRecoverInputStr(stu, cap.id),
+                                          type: "number",
+                                          min: "0",
+                                          max: "20",
+                                          step: "0.01",
+                                          placeholder: "-",
+                                          density: "compact",
+                                          variant: "outlined",
+                                          "hide-details": "",
+                                          class: [
+                                            "recovery-input",
+                                            !isRecoverStrValid(getRecoverInputStr(stu, cap.id)) ? "grade-input--invalid" : "",
+                                          ],
+                                          "onUpdate:modelValue": (val) => setRecoverInput(stu, cap.id, val),
+                                        })
+                                      : isBelowRecoveryFloor(stu.indicators?.[ind.id])
+                                        ? h(
+                                            "span",
+                                            {
+                                              class: "text-caption text-medium-emphasis",
+                                              title: "Nota menor a 10: sin opción a recuperación",
+                                            },
+                                            "Sin opc."
+                                          )
+                                        : h("span", { class: "text-medium-emphasis" }, "-")
+                                    : h("span", { class: "text-medium-emphasis" }, getRecoverValue(stu, cap.id, true) ?? "-"),
+                                ]),
+                              ])
+                            ),
+                            h("td", { class: ["col-final font-weight-bold", props.enableEditing ? "sticky-right-2" : "sticky-right", finalClass] }, finalStr),
+                            props.enableEditing
+                              ? h("td", { class: "col-actions sticky-right-1" }, [
+                                  h(VBtn, {
+                                    icon: "mdi-delete-outline",
+                                    variant: "text",
+                                    color: "error",
+                                    size: "small",
+                                    density: "compact",
+                                    title: "Borrar todos los registros de esta fila",
+                                    loading: clearingStudentId.value === stu.id,
+                                    disabled:
+                                      (clearingStudentId.value !== null && clearingStudentId.value !== stu.id) ||
+                                      savingGrades.value ||
+                                      savingRecovery.value ||
+                                      (!rowHasSavedData(stu) && !rowHasDraftData(stu)),
+                                    onClick: () => clearStudentRow(stu),
+                                  }),
+                                ])
+                              : null,
+                          ]);
+                        }),
+
+                        students.value.length === 0
+                          ? h("tr", null, [
+                              h(
+                                "td",
+                                { colspan: totalColSpan.value, class: "pa-8 text-center text-medium-emphasis" },
+                                "No hay estudiantes matriculados en esta unidad didáctica."
+                              ),
+                            ])
+                          : null,
+                      ]),
+                    ]),
+                  ])
+                )
+              : withScope(() =>
+                  h("div", { class: "pa-8 text-center text-medium-emphasis" }, "Esta unidad didáctica todavía no tiene capacidades e indicadores registrados.")
+                ),
+          ],
+        }),
+      ]);
+  },
+});
+
+const EvaluationControlTable = _export_sfc(EvaluationControlTableDef, [["__scopeId", "data-v-b7a48be8"]]);
+export { EvaluationControlTable as E, EvaluationService as a };

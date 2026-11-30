@@ -25,8 +25,6 @@ class EvaluationRepository
         $user = User::find($session->id);
         $is_student = $user->rol_id === RolTenant::STUDENT;
 
-        \Modules\Tenant\Modules\Management\Helpers\StudyProgramHelper::validateClassroomAccess($classroom_id, $user);
-
         $classroom = Classroom::byKey('id', $classroom_id);
 
         if (!$is_student) {
@@ -41,7 +39,7 @@ class EvaluationRepository
 
         $final_note = (float) $participant->score;
 
-        $status = $final_note >= 11 ? 'Aprobado' : 'No aprobado';
+        $status = $final_note >= 13 ? 'Aprobado' : 'No aprobado';
 
         $next_evaluation = $classroom->contentGroups()
             ->select([
@@ -79,7 +77,7 @@ class EvaluationRepository
 
         $content_groups = $classroom->contentGroups()
             ->select('id', 'title')
-            ->whereNotIn('title', ['Documentos Pedagógicos', 'Sílabo'])
+            ->whereNot('title', 'Sílabo')
             ->get()
             ->each(function ($content_group) use ($user, $capacities) {
                 $content_group->evaluations = $content_group->contents()
@@ -105,8 +103,6 @@ class EvaluationRepository
                         $evaluation->score = (float) $evaluation->score;
                     });
 
-                // Antes, la nota por competencia de esta unidad. Ahora la nota de
-                // cada capacidad no se divide por unidades: es la misma en todas.
                 $content_group->evaluation_groups = $capacities;
             });
 
@@ -142,13 +138,15 @@ class EvaluationRepository
             'is_open' => false,
         ]);
 
-        if ($request->score > $content->score) {
+        $score = round((float) $request->score, 2);
+
+        if ($score > (float) $content->score) {
             throw new Exception('La nota no puede ser mayor a la establecida en la tarea o evaluación');
         }
 
         $answer->update([
             'status' => AnswerStatus::EVALUATED,
-            'score' => $request->score,
+            'score' => $score,
         ]);
 
         $result = [
