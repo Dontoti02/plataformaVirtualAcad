@@ -190,7 +190,7 @@ body {
 }
 
 .signatures td {
-    width: 33%;
+    width: 40%;
     padding-top: 4px;
     border-top: 1px solid #1f2933;
     font-size: 7.5pt;
@@ -199,5 +199,5 @@ body {
 
 .signatures .spacer {
     border: none;
-    width: 4%;
+    width: 20%;
 }

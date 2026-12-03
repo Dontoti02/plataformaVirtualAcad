@@ -376,6 +376,7 @@ const ReportCardView = defineComponent({
                           h("div", { class: "d-flex flex-wrap gap-2" }, [
                             h(VChip, { size: "small", color: "primary", variant: "tonal" }, { default: () => `Periodo: ${cardData.value.period.name}` }),
                             h(VChip, { size: "small", color: "secondary", variant: "tonal" }, { default: () => `Ciclo ${cardData.value.enrollment.cycle} · ${cardData.value.enrollment.shift}` }),
+                            h(VChip, { size: "small", color: "info", variant: "tonal" }, { default: () => `Créditos: ${cardData.value.summary.approved_credits ?? 0}/${cardData.value.summary.total_credits ?? 0}` }),
                             h(VChip, { size: "small", color: "info", variant: "tonal" }, { default: () => cardData.value.enrollment.status }),
                             cardData.value.summary.merit_position
                               ? h(VChip, { size: "small", color: "warning", variant: "tonal", prependIcon: "tabler-award" }, {
@@ -437,6 +438,7 @@ const ReportCardView = defineComponent({
                                 h("th", null, "#"),
                                 h("th", null, "Unidad Didáctica"),
                                 h("th", { class: "text-center" }, "Ciclo"),
+                                h("th", { class: "text-center" }, "Créd."),
                                 h("th", null, "Docente"),
                                 h("th", { class: "text-center" }, "Nota Final"),
                                 h("th", { class: "text-center" }, "Condición"),
@@ -453,6 +455,7 @@ const ReportCardView = defineComponent({
                                     h("div", { class: "text-caption text-medium-emphasis" }, `${c.shift} · Sec. ${c.section}`),
                                   ]),
                                   h("td", { class: "text-center" }, c.cycle),
+                                  h("td", { class: "text-center font-weight-medium" }, c.credits ?? "-"),
                                   h("td", { class: "text-body-2" }, c.teacher),
                                   h(
                                     "td",

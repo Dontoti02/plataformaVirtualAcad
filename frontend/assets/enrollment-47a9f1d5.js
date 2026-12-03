@@ -300,6 +300,10 @@ const EnrollmentView = defineComponent({
     const canViewPeriod = computed(() => userStore.isStudent() || listParams.value.person_id !== null);
     const canViewHistory = computed(() => userStore.isStudent() || historyPersonId.value !== null);
 
+    const periodTotalCredits = computed(() =>
+      periodRows.value.reduce((acc, row) => acc + (row.credits !== null && row.credits !== undefined ? Number(row.credits) : 0), 0)
+    );
+
     const periodStudentItems = computed(() =>
       students.value.map((s) => ({
         id: s.id,
@@ -675,11 +679,18 @@ const EnrollmentView = defineComponent({
                     ? h("p", { class: "mb-0 text-center py-6 text-medium-emphasis" }, "Por favor, seleccione un estudiante para visualizar su matrícula en el periodo.")
                     : [
                         listLoading.value ? h(VProgressLinear, { color: "primary", height: "3", indeterminate: true }) : null,
+                        periodRows.value.length > 0
+                          ? h("div", { class: "d-flex flex-wrap gap-2 mb-3" }, [
+                              h(VChip, { size: "small", color: "info", variant: "tonal" }, { default: () => `Cursos matriculados: ${periodRows.value.length}` }),
+                              h(VChip, { size: "small", color: "primary", variant: "tonal" }, { default: () => `Total créditos: ${periodTotalCredits.value}` }),
+                            ])
+                          : null,
                         h(VTable, { class: "qm-table" }, {
                           default: () => [
                             h("thead", null, [
                               h("tr", null, [
                                 h("th", null, "Curso"),
+                                h("th", { class: "text-center" }, "Créditos"),
                                 h("th", null, "Profesor"),
                                 h("th", null, "Estado"),
                                 h("th", { class: "text-center" }, "Turno"),
@@ -692,6 +703,7 @@ const EnrollmentView = defineComponent({
                               ...periodRows.value.map((c) =>
                                 h("tr", { key: c.id }, [
                                   h("td", { class: "font-weight-medium" }, c.course),
+                                  h("td", { class: "text-center font-weight-bold" }, c.credits ?? "-"),
                                   h("td", { class: "text-capitalize" }, c.teacher ? c.teacher.toLowerCase() : "-"),
                                   h("td", { class: "text-capitalize" }, c.status ? c.status.toLowerCase() : "-"),
                                   h("td", { class: "text-capitalize text-center" }, c.shift ? c.shift.toLowerCase() : "-"),
@@ -706,7 +718,7 @@ const EnrollmentView = defineComponent({
                               ),
                               periodRows.value.length === 0 && !listLoading.value
                                 ? h("tr", null, [
-                                    h("td", { colspan: "7", class: "text-center py-6 text-medium-emphasis" }, "No hay matrículas registradas en este periodo."),
+                                    h("td", { colspan: "8", class: "text-center py-6 text-medium-emphasis" }, "No hay matrículas registradas en este periodo."),
                                   ])
                                 : null,
                             ]),
@@ -782,6 +794,7 @@ const EnrollmentView = defineComponent({
                                                 h("div", { class: "d-flex flex-wrap gap-2" }, [
                                                   h(VChip, { size: "x-small", color: item.status === "ACTIVO" ? "success" : "warning", variant: "tonal" }, { default: () => item.status }),
                                                   h(VChip, { size: "x-small", color: "info", variant: "tonal" }, { default: () => `${item.total_courses} curso(s)` }),
+                                                  h(VChip, { size: "x-small", color: "primary", variant: "tonal" }, { default: () => `${item.total_credits ?? 0} créd.` }),
                                                   h(VChip, { size: "x-small", color: "secondary", variant: "tonal" }, { default: () => `Reg: ${item.registration_date_formatted}` }),
                                                 ]),
                                               ]),
@@ -796,6 +809,7 @@ const EnrollmentView = defineComponent({
                                                         h("tr", null, [
                                                           h("th", null, "#"),
                                                           h("th", null, "Unidad Didáctica"),
+                                                          h("th", { class: "text-center" }, "Créd."),
                                                           h("th", { class: "text-center" }, "Ciclo / Turno / Sec."),
                                                           h("th", null, "Docente"),
                                                         ]),
@@ -807,6 +821,7 @@ const EnrollmentView = defineComponent({
                                                           h("tr", { key: c.classroom_id }, [
                                                             h("td", null, idx + 1),
                                                             h("td", { class: "font-weight-medium" }, c.course),
+                                                            h("td", { class: "text-center font-weight-bold" }, c.credits ?? "-"),
                                                             h("td", { class: "text-center text-caption" }, `Ciclo ${c.cycle} · ${c.shift} · Sec. ${c.section}`),
                                                             h("td", null, c.teacher),
                                                           ])

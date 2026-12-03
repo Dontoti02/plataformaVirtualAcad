@@ -61,15 +61,16 @@
         <div class="cycle-block">
             <div class="cycle-hdr">
                 CICLO {{ $cycle['name'] }}
-                <span class="cycle-stat">Aprobadas: {{ $cycle['approved_courses'] }} / {{ $cycle['total_courses'] }}</span>
+                <span class="cycle-stat">Aprobadas: {{ $cycle['approved_courses'] }} / {{ $cycle['total_courses'] }} &nbsp;|&nbsp; Créditos: {{ $cycle['approved_credits'] ?? 0 }} / {{ $cycle['total_credits'] ?? 0 }}</span>
             </div>
             <table class="data-table">
                 <thead>
                     <tr>
-                        <th class="text-center" style="width: 6%;">#</th>
-                        <th class="text-left" style="width: 50%;">UNIDAD DIDÁCTICA</th>
-                        <th class="text-center" style="width: 12%;">PERIODO</th>
-                        <th class="text-center" style="width: 10%;">NOTA</th>
+                        <th class="text-center" style="width: 5%;">#</th>
+                        <th class="text-left" style="width: 45%;">UNIDAD DIDÁCTICA</th>
+                        <th class="text-center" style="width: 8%;">CRÉD.</th>
+                        <th class="text-center" style="width: 11%;">PERIODO</th>
+                        <th class="text-center" style="width: 9%;">NOTA</th>
                         <th class="text-center" style="width: 22%;">ESTADO</th>
                     </tr>
                 </thead>
@@ -82,6 +83,7 @@
                         <tr class="{{ ($idx % 2) === 1 ? 'row-stripe' : '' }}">
                             <td class="text-center">{{ $idx + 1 }}</td>
                             <td class="text-left">{{ $course['name'] }}</td>
+                            <td class="text-center">{{ $course['credits_display'] ?? ($course['credits'] ?? '-') }}</td>
                             <td class="text-center">{{ $course['period'] }}</td>
                             <td class="text-center" style="font-weight: bold;">{{ $course['score_display'] }}</td>
                             <td class="text-center {{ $cls }}">{{ $st }}</td>

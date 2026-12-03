@@ -486,9 +486,11 @@ const QualityMonitoringView = defineComponent({
         const res =
           kind === "attendance"
             ? await qualityApi.downloadAttendanceConsolidated(format, cid)
-            : await evaluationService.downloadEvaluationRecord(format === "xlsx" ? "xlsx" : "pdf", cid, {
-                wide: format === "pdf-wide",
-              });
+            : kind === "acta"
+              ? await evaluationService.downloadOfficialGradeAct(format, cid)
+              : await evaluationService.downloadEvaluationRecord(format === "xlsx" ? "xlsx" : "pdf", cid, {
+                  wide: format === "pdf-wide",
+                });
         downloadBlobResponse(res);
       } catch (err) {
         toast.error(err);
@@ -1075,7 +1077,7 @@ const QualityMonitoringView = defineComponent({
                                           ),
                                         ]),
                                         evalSubTab.value === "record"
-                                          ? h("div", { class: "d-flex gap-2" }, [
+                                          ? h("div", { class: "d-flex flex-wrap gap-2" }, [
                                               h(
                                                 VBtn,
                                                 {
@@ -1101,6 +1103,32 @@ const QualityMonitoringView = defineComponent({
                                                   onClick: () => downloadClassroomExport("eval", "pdf-wide"),
                                                 },
                                                 { default: () => "PDF" }
+                                              ),
+                                              h(
+                                                VBtn,
+                                                {
+                                                  size: "small",
+                                                  color: "info",
+                                                  variant: "tonal",
+                                                  class: "text-none",
+                                                  prependIcon: "mdi-file-certificate-outline",
+                                                  loading: downloadingKey.value === "acta-pdf",
+                                                  onClick: () => downloadClassroomExport("acta", "pdf"),
+                                                },
+                                                { default: () => "Acta PDF" }
+                                              ),
+                                              h(
+                                                VBtn,
+                                                {
+                                                  size: "small",
+                                                  color: "info",
+                                                  variant: "outlined",
+                                                  class: "text-none",
+                                                  prependIcon: "mdi-file-excel",
+                                                  loading: downloadingKey.value === "acta-xlsx",
+                                                  onClick: () => downloadClassroomExport("acta", "xlsx"),
+                                                },
+                                                { default: () => "Acta Excel" }
                                               ),
                                             ])
                                           : null,

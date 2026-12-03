@@ -46,18 +46,47 @@ class StudyProgramRepository
             return collect();
         }
 
+        $hasPlan2026 = DB::table('course')
+            ->where('study_program_id', $study_program_id)
+            ->where('in_plan_2026', 1)
+            ->whereNull('deleted_at')
+            ->exists();
+
         $cycles = Cycle::select('id', 'name')
             ->orderByRaw(self::CYCLE_ORDER_SQL)
             ->get()
-            ->each(function ($item) use ($study_program_id) {
-                $item->courses = $item->courses()
-                    ->select('id', 'name')
+            ->each(function ($item) use ($study_program_id, $hasPlan2026) {
+                $q = $item->courses()
+                    ->select([
+                        'id',
+                        'name',
+                        'theoretical_credits',
+                        'practical_credits',
+                        'credits',
+                        'course_type',
+                        'plan_order',
+                    ])
                     ->where('study_program_id', $study_program_id)
-                    ->whereNull('deleted_at')
-                    ->orderBy('name', 'asc')
-                    ->distinct()
-                    ->get();
+                    ->whereNull('deleted_at');
+
+                if ($hasPlan2026) {
+                    $q->where('in_plan_2026', 1)
+                        ->orderBy('plan_order', 'asc')
+                        ->orderBy('id', 'asc');
+                } else {
+                    $q->orderBy('name', 'asc');
+                }
+
+                $courses = $q->get();
+                $item->courses = $courses;
+                $item->total_theoretical_credits = (int) $courses->sum(fn ($c) => (int) ($c->theoretical_credits ?? 0));
+                $item->total_practical_credits = (int) $courses->sum(fn ($c) => (int) ($c->practical_credits ?? 0));
+                $item->total_credits = (int) $courses->sum(fn ($c) => (int) ($c->credits ?? 0));
             });
+
+        if ($hasPlan2026) {
+            $cycles = $cycles->filter(fn ($cy) => $cy->courses->isNotEmpty())->values();
+        }
 
         return $cycles;
     }
@@ -186,6 +215,12 @@ class StudyProgramRepository
                 'course.id as course_id',
                 'course.name as course_name',
                 'course.cycle_id',
+                'course.credits',
+                'course.theoretical_credits',
+                'course.practical_credits',
+                'course.course_type',
+                'course.plan_order',
+                'course.in_plan_2026',
                 'participant.score',
             ])
             ->join('classroom', 'participant.classroom_id', '=', 'classroom.id')
@@ -265,17 +300,44 @@ class StudyProgramRepository
 
         // All catalog courses for this program
         $catalogCourses = DB::table('course')
-            ->select(['id', 'name', 'cycle_id'])
+            ->select([
+                'id',
+                'name',
+                'cycle_id',
+                'credits',
+                'theoretical_credits',
+                'practical_credits',
+                'course_type',
+                'plan_order',
+                'in_plan_2026',
+            ])
             ->where('study_program_id', $studyProgramId)
             ->whereNull('deleted_at')
+            ->orderByRaw('CASE WHEN plan_order IS NULL THEN 9999 ELSE plan_order END ASC')
             ->orderBy('name', 'asc')
             ->get();
 
         $catalogByCycle = [];
-        $courseNameMap = [];
+        $plan2026ByCycle = [];
+        $courseMetaMap = [];
+        $hasPlan2026 = false;
         foreach ($catalogCourses as $cc) {
-            $catalogByCycle[(int) $cc->cycle_id][] = $cc;
-            $courseNameMap[(int) $cc->id] = (string) $cc->name;
+            $cid = (int) $cc->id;
+            $cyId = (int) $cc->cycle_id;
+            $catalogByCycle[$cyId][] = $cc;
+            if ((int) ($cc->in_plan_2026 ?? 0) === 1) {
+                $plan2026ByCycle[$cyId][] = $cc;
+                $hasPlan2026 = true;
+            }
+            $courseMetaMap[$cid] = [
+                'name'                => (string) $cc->name,
+                'credits'             => $cc->credits !== null ? (int) $cc->credits : null,
+                'theoretical_credits' => $cc->theoretical_credits !== null ? (int) $cc->theoretical_credits : null,
+                'practical_credits'   => $cc->practical_credits !== null ? (int) $cc->practical_credits : null,
+                'course_type'         => $cc->course_type,
+                'plan_order'          => $cc->plan_order !== null ? (int) $cc->plan_order : null,
+                'in_plan_2026'        => (int) ($cc->in_plan_2026 ?? 0),
+            ];
         }
 
         // Offerings map per (cycle_id, period_id) => [course_ids]
@@ -318,6 +380,11 @@ class StudyProgramRepository
         $totDpi = 0;
         $totInProgress = 0;
         $totPending = 0;
+        $totCredits = 0;
+        $totApprovedCredits = 0;
+        $totFailedCredits = 0;
+        $totInProgressCredits = 0;
+        $totPendingCredits = 0;
         $scoreSum = 0.0;
         $scoreCount = 0;
 
@@ -330,26 +397,44 @@ class StudyProgramRepository
                     $selectedCourseMap[(int) $cc->id] = (string) $cc->name;
                 }
             } else {
-                // Include courses student actually took in this cycle
+                $cycleAttempts = [];
+                $cycleHasPlan2026Attempt = false;
                 foreach ($attemptRows as $ar) {
                     if ((int) $ar->cycle_id === $cyId) {
-                        $selectedCourseMap[(int) $ar->course_id] = (string) $ar->course_name;
-                    }
-                }
-                // Include courses offered in the period(s) student enrolled in this cycle, OR latest offering period
-                $targetPeriodIds = !empty($enrolledPeriodsByCycle[$cyId])
-                    ? array_unique($enrolledPeriodsByCycle[$cyId])
-                    : (isset($latestPeriodByCycle[$cyId]) ? [$latestPeriodByCycle[$cyId]] : []);
-
-                foreach ($targetPeriodIds as $pid) {
-                    foreach ($offeringsByCyclePeriod[$cyId][$pid] ?? [] as $cid => $cname) {
-                        $selectedCourseMap[$cid] = $cname;
+                        $cid = (int) $ar->course_id;
+                        $selectedCourseMap[$cid] = (string) $ar->course_name;
+                        $cycleAttempts[$cid] = true;
+                        if ((int) ($ar->in_plan_2026 ?? 0) === 1) {
+                            $cycleHasPlan2026Attempt = true;
+                        }
                     }
                 }
 
-                if (empty($selectedCourseMap)) {
-                    foreach ($catalogByCycle[$cyId] ?? [] as $cc) {
+                if (empty($cycleAttempts) && $hasPlan2026 && !empty($plan2026ByCycle[$cyId])) {
+                    foreach ($plan2026ByCycle[$cyId] as $cc) {
                         $selectedCourseMap[(int) $cc->id] = (string) $cc->name;
+                    }
+                } elseif ($cycleHasPlan2026Attempt && !empty($plan2026ByCycle[$cyId])) {
+                    foreach ($plan2026ByCycle[$cyId] as $cc) {
+                        $selectedCourseMap[(int) $cc->id] = (string) $cc->name;
+                    }
+                } else {
+                    // Cohorte previa: cursos ofertados en los periodos cursados o última oferta
+                    $targetPeriodIds = !empty($enrolledPeriodsByCycle[$cyId])
+                        ? array_unique($enrolledPeriodsByCycle[$cyId])
+                        : (isset($latestPeriodByCycle[$cyId]) ? [$latestPeriodByCycle[$cyId]] : []);
+
+                    foreach ($targetPeriodIds as $pid) {
+                        foreach ($offeringsByCyclePeriod[$cyId][$pid] ?? [] as $cid => $cname) {
+                            $selectedCourseMap[$cid] = $cname;
+                        }
+                    }
+
+                    if (empty($selectedCourseMap)) {
+                        $fallbackList = !empty($plan2026ByCycle[$cyId]) ? $plan2026ByCycle[$cyId] : ($catalogByCycle[$cyId] ?? []);
+                        foreach ($fallbackList as $cc) {
+                            $selectedCourseMap[(int) $cc->id] = (string) $cc->name;
+                        }
                     }
                 }
             }
@@ -358,13 +443,25 @@ class StudyProgramRepository
                 continue;
             }
 
-            asort($selectedCourseMap, SORT_NATURAL | SORT_FLAG_CASE);
+            // Orden oficial del plan primero; luego alfabético
+            uksort($selectedCourseMap, function ($a, $b) use ($selectedCourseMap, $courseMetaMap) {
+                $ordA = $courseMetaMap[$a]['plan_order'] ?? 9999;
+                $ordB = $courseMetaMap[$b]['plan_order'] ?? 9999;
+                if ($ordA !== $ordB) {
+                    return $ordA <=> $ordB;
+                }
+                return strnatcasecmp($selectedCourseMap[$a], $selectedCourseMap[$b]);
+            });
 
             $cycleCourses = [];
             $cycleApproved = 0;
             $cycleFailed = 0;
             $cycleInProgress = 0;
             $cyclePending = 0;
+            $cycleCredits = 0;
+            $cycleApprovedCredits = 0;
+            $cycleTheoreticalCredits = 0;
+            $cyclePracticalCredits = 0;
 
             foreach ($selectedCourseMap as $courseId => $courseName) {
                 $attempts = $attemptsByCourse[$courseId] ?? [];
@@ -401,23 +498,56 @@ class StudyProgramRepository
                         : number_format($score, 2, '.', ''))
                     : '-';
 
+                $meta = $courseMetaMap[$courseId] ?? [];
+                $creditsVal = $meta['credits'] ?? null;
+                $tCred = $meta['theoretical_credits'] ?? null;
+                $pCred = $meta['practical_credits'] ?? null;
+                $cType = $meta['course_type'] ?? null;
+
+                if ($creditsVal !== null) {
+                    $cycleCredits += $creditsVal;
+                    $totCredits += $creditsVal;
+                }
+                if ($tCred !== null) {
+                    $cycleTheoreticalCredits += $tCred;
+                }
+                if ($pCred !== null) {
+                    $cyclePracticalCredits += $pCred;
+                }
+
                 $totCourses++;
                 if ($status === 'APROBADO') {
                     $totApproved++;
                     $cycleApproved++;
+                    if ($creditsVal !== null) {
+                        $cycleApprovedCredits += $creditsVal;
+                        $totApprovedCredits += $creditsVal;
+                    }
                 } elseif ($status === 'DESAPROBADO (DPI)') {
                     $totFailed++;
                     $totDpi++;
                     $cycleFailed++;
+                    if ($creditsVal !== null) {
+                        $totFailedCredits += $creditsVal;
+                    }
                 } elseif ($status === 'DESAPROBADO') {
                     $totFailed++;
                     $cycleFailed++;
+                    if ($creditsVal !== null) {
+                        $totFailedCredits += $creditsVal;
+                    }
                 } elseif ($status === 'EN CURSO') {
                     $totInProgress++;
                     $cycleInProgress++;
+                    if ($creditsVal !== null) {
+                        $totInProgressCredits += $creditsVal;
+                    }
                 } else {
                     $totPending++;
                     $cyclePending++;
+                    if ($creditsVal !== null) {
+                        $totPendingCredits += $creditsVal;
+                    }
                 }
 
                 if ($score !== null) {
@@ -426,14 +556,18 @@ class StudyProgramRepository
                 }
 
                 $cycleCourses[] = [
-                    'course_id'      => $courseId,
-                    'name'           => $courseName,
-                    'period'         => $periodName,
-                    'score'          => $score,
-                    'score_display'  => $scoreDisplay,
-                    'status'         => $status,
-                    'attempts_count' => count($attempts),
-                    'attempts'       => $attempts,
+                    'course_id'           => $courseId,
+                    'name'                => $courseName,
+                    'course_type'         => $cType,
+                    'theoretical_credits' => $tCred,
+                    'practical_credits'   => $pCred,
+                    'credits'             => $creditsVal,
+                    'period'              => $periodName,
+                    'score'               => $score,
+                    'score_display'       => $scoreDisplay,
+                    'status'              => $status,
+                    'attempts_count'      => count($attempts),
+                    'attempts'            => $attempts,
                 ];
             }
 
@@ -445,6 +579,10 @@ class StudyProgramRepository
                 'failed_courses'      => $cycleFailed,
                 'in_progress_courses' => $cycleInProgress,
                 'pending_courses'     => $cyclePending,
+                'total_credits'       => $cycleCredits,
+                'approved_credits'    => $cycleApprovedCredits,
+                'theoretical_credits' => $cycleTheoreticalCredits,
+                'practical_credits'   => $cyclePracticalCredits,
                 'courses'             => $cycleCourses,
             ];
         }
@@ -459,21 +597,33 @@ class StudyProgramRepository
                 'names'           => (string) $person->names,
             ],
             'study_program' => [
-                'id'   => (int) $studyProgram->id,
-                'name' => (string) $studyProgram->name,
+                'id'                  => (int) $studyProgram->id,
+                'name'                => (string) $studyProgram->name,
+                'plan_units_count'    => $studyProgram->plan_units_count !== null ? (int) $studyProgram->plan_units_count : null,
+                'theoretical_credits' => $studyProgram->theoretical_credits !== null ? (int) $studyProgram->theoretical_credits : null,
+                'practical_credits'   => $studyProgram->practical_credits !== null ? (int) $studyProgram->practical_credits : null,
+                'total_credits'       => $studyProgram->total_credits !== null ? (int) $studyProgram->total_credits : null,
             ],
             'available_programs' => $availablePrograms,
             'current_cycle'      => $currentCycle,
             'summary' => [
-                'total_courses'       => $totCourses,
-                'approved_courses'    => $totApproved,
-                'failed_courses'      => $totFailed,
-                'dpi_courses'         => $totDpi,
-                'in_progress_courses' => $totInProgress,
-                'pending_courses'     => $totPending,
-                'progress_percentage' => $progressPct,
-                'accumulated_average' => $accumAvg,
-                'passing_score'       => ReportCardRepository::PASSING_SCORE,
+                'total_courses'               => $totCourses,
+                'approved_courses'            => $totApproved,
+                'failed_courses'              => $totFailed,
+                'dpi_courses'                 => $totDpi,
+                'in_progress_courses'         => $totInProgress,
+                'pending_courses'             => $totPending,
+                'total_credits'               => $totCredits,
+                'approved_credits'            => $totApprovedCredits,
+                'failed_credits'              => $totFailedCredits,
+                'in_progress_credits'         => $totInProgressCredits,
+                'pending_credits'             => $totPendingCredits,
+                'program_total_credits'       => $studyProgram->total_credits !== null ? (int) $studyProgram->total_credits : $totCredits,
+                'program_theoretical_credits' => $studyProgram->theoretical_credits !== null ? (int) $studyProgram->theoretical_credits : null,
+                'program_practical_credits'   => $studyProgram->practical_credits !== null ? (int) $studyProgram->practical_credits : null,
+                'progress_percentage'         => $progressPct,
+                'accumulated_average'         => $accumAvg,
+                'passing_score'               => ReportCardRepository::PASSING_SCORE,
             ],
             'cycles' => $cycleBlocks,
         ];

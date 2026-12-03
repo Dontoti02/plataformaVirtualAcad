@@ -15,6 +15,7 @@ use Modules\Tenant\Modules\Export\Templates\CurriculumPlanTemplate;
 use Modules\Tenant\Modules\Export\Templates\CurriculumProgressTemplate;
 use Modules\Tenant\Modules\Export\Templates\DpiReportTemplate;
 use Modules\Tenant\Modules\Export\Templates\EvaluationRecordTemplate;
+use Modules\Tenant\Modules\Export\Templates\OfficialGradeActTemplate;
 use Modules\Tenant\Modules\Export\Templates\ReportCardTemplate;
 use Modules\Tenant\Modules\Export\Templates\StudentAttendanceTemplate;
 use Carbon\Carbon;
@@ -113,6 +114,9 @@ class ExportRepository
             case 'evaluation-record-wide':
                 [$data, $template, $view] = self::exportEvaluationRecordWide($request, $info);
                 break;
+            case 'official-grade-act':
+                [$data, $template, $view] = self::exportOfficialGradeAct($request, $info);
+                break;
             case 'merit-order':
                 [$data, $template, $view] = self::exportMeritOrder($request, $info);
                 break;
@@ -204,6 +208,52 @@ class ExportRepository
         return [$data, null, 'exports/evaluation-record-wide'];
     }
 
+    /**
+     * Acta Oficial de Notas por unidad didáctica (PDF y Excel), separada del
+     * Registro de Control de Evaluación. Incluye semestre y firmas de Docente y
+     * Coordinador Académico.
+     */
+    public static function exportOfficialGradeAct(Request $request, object $info)
+    {
+        $result = NoteReportRepository::officialAct($request);
+
+        $filename = implode('_', [
+            'acta_oficial_notas',
+            $result->period ?? '',
+            $result->course ?? '',
+            bin2hex(random_bytes(3)),
+        ]);
+
+        $data = (object) [
+            'institutionName' => $info->institutionName,
+            'institutionLogo' => $info->institutionLogo,
+            'applicationName' => $info->applicationName,
+            'title' => 'ACTA OFICIAL DE NOTAS',
+            'heading' => 'ACTA OFICIAL DE NOTAS ' . ($result->period ?? ''),
+            'filename' => $filename,
+            'date' => $info->date,
+            'generatedAt' => Carbon::now()->format('Y-m-d H:i:s'),
+            'paper' => 'a4',
+            'orientation' => 'portrait',
+            'protectSheet' => false,
+            'period' => $result->period,
+            'studyProgram' => $result->studyProgram,
+            'course' => $result->course,
+            'semester' => $result->semester,
+            'teacher' => $result->teacher,
+            'modality' => $result->modality,
+            'campus' => $result->campus,
+            'shift' => $result->shift,
+            'section' => $result->section,
+            'credits' => $result->credits,
+            'creditsDisplay' => $result->creditsDisplay,
+            'students' => $result->students,
+            'summary' => $result->summary,
+        ];
+
+        return [$data, OfficialGradeActTemplate::class, 'exports/official-grade-act'];
+    }
+
     public static function exportRegistration(Request $request, object $info)
     {
         [$result, $person, $period] = RegistrationRepository::list($request);
@@ -257,10 +307,17 @@ class ExportRepository
             'credits',
             'status',
         ];
-        $rows = $result->map(function ($item) {
+        $totalCredits = 0;
+        $rows = $result->map(function ($item) use (&$totalCredits) {
             $arr = $item->toArray();
             $arr['teacher'] = $arr['teacher'] ?? '-';
-            $arr['credits'] = $arr['credits'] ?? '-';
+            if (isset($arr['credits']) && $arr['credits'] !== null && $arr['credits'] !== '' && $arr['credits'] !== '-') {
+                $cVal = (int) $arr['credits'];
+                $totalCredits += $cVal;
+                $arr['credits'] = $cVal;
+            } else {
+                $arr['credits'] = '-';
+            }
             $arr['status'] = $arr['status'] ?? 'ACTIVO';
             return $arr;
         })->toArray();
@@ -281,6 +338,7 @@ class ExportRepository
             'periodFormatted' => $periodFormatted,
             'studentStatus' => $studentStatus,
             'registrationDate' => $registrationDate,
+            'totalCredits' => $totalCredits,
             'columns' => $columns,
             'columnsAligned' => $columnsAligned,
             'rows' => $rows,
@@ -301,15 +359,17 @@ class ExportRepository
         $student = ($person->document_number ?? '-') . ' - ' . $person->names;
 
         $columns = [
-            'id'            => '#',
-            'cycle_name'    => 'CICLO',
-            'name'          => 'UNIDAD DIDÁCTICA',
-            'score_display' => 'NOTA',
-            'condition'     => 'CONDICIÓN',
+            'id'              => '#',
+            'cycle_name'      => 'CICLO',
+            'name'            => 'UNIDAD DIDÁCTICA',
+            'credits_display' => 'CRÉD.',
+            'score_display'   => 'NOTA',
+            'condition'       => 'CONDICIÓN',
         ];
         $columnsAligned = [
             'id',
             'cycle_name',
+            'credits_display',
             'score_display',
             'condition',
         ];
@@ -446,6 +506,7 @@ class ExportRepository
             'cycle'             => 'CICLO',
             'status'            => 'ESTADO',
             'total_courses'     => 'CURSOS INSCRITOS',
+            'total_credits'     => 'CRÉDITOS',
             'registration_date' => 'FECHA DE REGISTRO',
         ];
         $columnsAligned = [
@@ -454,6 +515,7 @@ class ExportRepository
             'cycle',
             'status',
             'total_courses',
+            'total_credits',
             'registration_date',
         ];
         $rows = $result->map(function ($row) {
@@ -1052,20 +1114,58 @@ class ExportRepository
     public static function exportCurriculumPlan(Request $request, object $info)
     {
         $cycles = StudyProgramRepository::list($request);
-        $studyProgram = $request->filled('study_program_id')
-            ? StudyProgram::find((int) $request->input('study_program_id'))?->name
-            : '-';
+
+        $studyProgramObj = null;
+        if ($request->filled('study_program_id')) {
+            $studyProgramObj = StudyProgram::find((int) $request->input('study_program_id'));
+        } else {
+            $session = \Modules\Shared\Helpers\SessionManager::get();
+            $user = $session ? \Modules\Tenant\Modules\User\Models\User::find($session->id) : null;
+            $spId = $user?->person?->students?->last()?->study_program_id;
+            if ($spId) {
+                $studyProgramObj = StudyProgram::find((int) $spId);
+            }
+        }
+        $studyProgram = $studyProgramObj?->name ?? '-';
+
+        $cyclesArr = $cycles->map(function ($cy) {
+            $arr = $cy->toArray();
+            $courses = $cy->courses;
+            $arr['courses'] = is_array($courses)
+                ? $courses
+                : (is_object($courses) && method_exists($courses, 'toArray') ? $courses->toArray() : []);
+            return $arr;
+        })->all();
+
+        $totalUnits = 0;
+        $totalTheoretical = 0;
+        $totalPractical = 0;
+        $totalCredits = 0;
+        foreach ($cyclesArr as $cy) {
+            $list = $cy['courses'];
+            $totalUnits += count($list);
+            foreach ($list as $co) {
+                $ca = is_array($co) ? $co : (array) $co;
+                $totalTheoretical += (int) ($ca['theoretical_credits'] ?? 0);
+                $totalPractical += (int) ($ca['practical_credits'] ?? 0);
+                $totalCredits += (int) ($ca['credits'] ?? 0);
+            }
+        }
 
         $data = (object) [
-            'institutionName' => $info->institutionName,
-            'institutionLogo' => $info->institutionLogo,
-            'applicationName' => $info->applicationName,
-            'title'           => 'PLAN DE ESTUDIOS',
-            'filename'        => 'plan_de_estudios_' . ($studyProgram ?: 'programa'),
-            'date'            => $info->date,
-            'protectSheet'    => false,
-            'studyProgram'    => $studyProgram ?: '-',
-            'cycles'          => $cycles->toArray(),
+            'institutionName'  => $info->institutionName,
+            'institutionLogo'  => $info->institutionLogo,
+            'applicationName'  => $info->applicationName,
+            'title'            => 'PLAN DE ESTUDIOS',
+            'filename'         => 'plan_de_estudios_' . ($studyProgram ?: 'programa'),
+            'date'             => $info->date,
+            'protectSheet'     => false,
+            'studyProgram'     => $studyProgram ?: '-',
+            'totalUnits'       => $totalUnits,
+            'totalTheoretical' => $totalTheoretical,
+            'totalPractical'   => $totalPractical,
+            'totalCredits'     => $totalCredits,
+            'cycles'           => $cyclesArr,
         ];
 
         return [$data, CurriculumPlanTemplate::class, 'exports/curriculum-plan'];
@@ -1077,6 +1177,14 @@ class ExportRepository
         $person = $progress['person'];
         $summary = $progress['summary'];
 
+        $cyclesWithCredits = array_map(function ($cy) {
+            $cy['courses'] = array_map(function ($c) {
+                $c['credits_display'] = isset($c['credits']) && $c['credits'] !== null ? (string) $c['credits'] : '-';
+                return $c;
+            }, $cy['courses'] ?? []);
+            return $cy;
+        }, $progress['cycles'] ?? []);
+
         $metaRows = [
             ['label' => 'ESTUDIANTE', 'value' => ($person['document_number'] ?: '-') . ' - ' . $person['names'], 'bold' => true],
             ['label' => 'PROGRAMA DE ESTUDIOS', 'value' => $progress['study_program']['name'] ?? '-'],
@@ -1084,10 +1192,12 @@ class ExportRepository
             [
                 'label' => 'AVANCE CURRICULAR',
                 'value' => sprintf(
-                    '%d / %d unidades didácticas aprobadas (%s%%) | Desaprobadas: %d | En curso: %d | Pendientes: %d | PPA: %s',
+                    '%d / %d unidades aprobadas (%s%%) | Créditos: %d / %d | Desaprobadas: %d | En curso: %d | Pendientes: %d | PPA: %s',
                     $summary['approved_courses'],
                     $summary['total_courses'],
                     number_format((float) $summary['progress_percentage'], 1, '.', ''),
+                    $summary['approved_credits'] ?? 0,
+                    $summary['total_credits'] ?? 0,
                     $summary['failed_courses'],
                     $summary['in_progress_courses'],
                     $summary['pending_courses'],
@@ -1099,13 +1209,14 @@ class ExportRepository
         ];
 
         $columns = [
-            'number'        => '#',
-            'name'          => 'UNIDAD DIDÁCTICA',
-            'period'        => 'PERIODO',
-            'score_display' => 'NOTA',
-            'status'        => 'ESTADO',
+            'number'          => '#',
+            'name'            => 'UNIDAD DIDÁCTICA',
+            'credits_display' => 'CRÉD.',
+            'period'          => 'PERIODO',
+            'score_display'   => 'NOTA',
+            'status'          => 'ESTADO',
         ];
-        $columnsAligned = ['number', 'period', 'score_display', 'status'];
+        $columnsAligned = ['number', 'credits_display', 'period', 'score_display', 'status'];
 
         $data = (object) [
             'institutionName' => $info->institutionName,
@@ -1120,7 +1231,7 @@ class ExportRepository
             'summary'         => $summary,
             'columns'         => $columns,
             'columnsAligned'  => $columnsAligned,
-            'cycles'          => $progress['cycles'],
+            'cycles'          => $cyclesWithCredits,
         ];
 
         return [$data, CurriculumProgressTemplate::class, 'exports/curriculum-progress'];
@@ -1213,23 +1324,25 @@ class ExportRepository
         ];
 
         $columns = [
-            'number'        => '#',
-            'course'        => 'UNIDAD DIDÁCTICA',
-            'cycle'         => 'CICLO',
-            'teacher'       => 'DOCENTE',
-            'score_display' => 'NOTA',
-            'condition'     => 'CONDICIÓN',
+            'number'          => '#',
+            'course'          => 'UNIDAD DIDÁCTICA',
+            'cycle'           => 'CICLO',
+            'credits_display' => 'CRÉD.',
+            'teacher'         => 'DOCENTE',
+            'score_display'   => 'NOTA',
+            'condition'       => 'CONDICIÓN',
         ];
-        $columnsAligned = ['number', 'cycle', 'score_display', 'condition'];
+        $columnsAligned = ['number', 'cycle', 'credits_display', 'score_display', 'condition'];
 
         $rows = array_values(array_map(function ($item, $idx) {
             return [
-                'number'        => $idx + 1,
-                'course'        => $item['course'],
-                'cycle'         => $item['cycle'],
-                'teacher'       => $item['teacher'],
-                'score_display' => $item['score_display'],
-                'condition'     => $item['condition'],
+                'number'          => $idx + 1,
+                'course'          => $item['course'],
+                'cycle'           => $item['cycle'],
+                'credits_display' => isset($item['credits']) && $item['credits'] !== null ? (string) $item['credits'] : '-',
+                'teacher'         => $item['teacher'],
+                'score_display'   => $item['score_display'],
+                'condition'       => $item['condition'],
             ];
         }, $card['courses'], array_keys($card['courses'])));
 
@@ -1238,10 +1351,12 @@ class ExportRepository
             : '-';
 
         $summaryLine = sprintf(
-            'RESUMEN: Unidades Didácticas: %d | Aprobadas: %d | Desaprobadas: %d | Promedio Ponderado Semestral (PPS): %s',
+            'RESUMEN: U. Didácticas: %d | Aprobadas: %d | Desaprobadas: %d | Créditos: %d / %d | PPS: %s',
             $summary['total_courses'],
             $summary['approved_count'],
             $summary['failed_count'],
+            $summary['approved_credits'] ?? 0,
+            $summary['total_credits'] ?? 0,
             $ppsText
         );
 

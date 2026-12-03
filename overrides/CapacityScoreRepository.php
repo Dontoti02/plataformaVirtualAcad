@@ -15,9 +15,107 @@ use Modules\Tenant\Modules\Classroom\Models\Participant;
  */
 class CapacityScoreRepository
 {
+    public const RECOVERY_MIN = 10.0;
+    public const PASSING_MIN = 13.0;
+
+    private static bool $recoveryColumnChecked = false;
+
+    public static function ensureRecoveryColumn(): void
+    {
+        if (self::$recoveryColumnChecked) {
+            return;
+        }
+
+        $hasCol = !empty(DB::select("SHOW COLUMNS FROM participant LIKE 'recover_score'"));
+        if (!$hasCol) {
+            DB::statement('ALTER TABLE participant ADD COLUMN recover_score DECIMAL(4,2) NULL DEFAULT NULL AFTER score');
+        }
+
+        self::$recoveryColumnChecked = true;
+    }
+
+    public static function isRecoveryEligible(?float $baseScore): bool
+    {
+        return $baseScore !== null
+            && $baseScore >= self::RECOVERY_MIN
+            && $baseScore < self::PASSING_MIN;
+    }
+
+    public static function activeIndicatorIds(int $classroomId): array
+    {
+        return DB::table('indicator')
+            ->join('capacity', 'indicator.capacity_id', '=', 'capacity.id')
+            ->where('capacity.classroom_id', $classroomId)
+            ->whereNull('capacity.deleted_at')
+            ->whereNull('indicator.deleted_at')
+            ->pluck('indicator.id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    public static function evaluatedIndicatorCountByPerson(int $classroomId, array $personIds = []): array
+    {
+        $activeIndicatorIds = self::activeIndicatorIds($classroomId);
+        if (empty($activeIndicatorIds)) {
+            return [];
+        }
+
+        $query = DB::table('student_indicator')
+            ->whereIn('indicator_id', $activeIndicatorIds)
+            ->selectRaw('person_id, COUNT(DISTINCT indicator_id) as cnt')
+            ->groupBy('person_id');
+
+        if (!empty($personIds)) {
+            $query->whereIn('person_id', $personIds);
+        }
+
+        return $query->pluck('cnt', 'person_id')
+            ->map(fn ($cnt) => (int) $cnt)
+            ->all();
+    }
+
+    public static function hasAllIndicatorsEvaluated(int $classroomId, int $personId): bool
+    {
+        $activeIndicatorIds = self::activeIndicatorIds($classroomId);
+        if (empty($activeIndicatorIds)) {
+            return false;
+        }
+
+        $evaluatedCount = (int) DB::table('student_indicator')
+            ->where('person_id', $personId)
+            ->whereIn('indicator_id', $activeIndicatorIds)
+            ->distinct()
+            ->count('indicator_id');
+
+        return $evaluatedCount === count($activeIndicatorIds);
+    }
+
+    public static function calculateBaseFinal(int $classroomId, int $personId): ?float
+    {
+        $activeIndicatorIds = self::activeIndicatorIds($classroomId);
+        if (!empty($activeIndicatorIds) && !self::hasAllIndicatorsEvaluated($classroomId, $personId)) {
+            return null;
+        }
+
+        $row = DB::table('student_capacity')
+            ->join('capacity', 'student_capacity.capacity_id', '=', 'capacity.id')
+            ->where('capacity.classroom_id', $classroomId)
+            ->whereNull('capacity.deleted_at')
+            ->where('student_capacity.person_id', $personId)
+            ->selectRaw('COUNT(*) as cnt, AVG(student_capacity.score) as avg_score')
+            ->first();
+
+        if (!$row || (int) $row->cnt === 0 || $row->avg_score === null) {
+            return null;
+        }
+
+        return self::round($row->avg_score);
+    }
+
     public static function recalculate(int $classroomId, int $personId): float
     {
         CapacityRepository::ensureGradeFieldTables();
+        self::ensureRecoveryColumn();
 
         $now = now();
 
@@ -28,6 +126,8 @@ class CapacityScoreRepository
             ->join('capacity', 'indicator.capacity_id', '=', 'capacity.id')
             ->where('content_group.classroom_id', $classroomId)
             ->where('capacity.classroom_id', $classroomId)
+            ->whereNull('capacity.deleted_at')
+            ->whereNull('indicator.deleted_at')
             ->where('answer.person_id', $personId)
             ->where('answer.status', AnswerStatus::EVALUATED)
             ->whereIn('content.type', ['task', 'evaluation'])
@@ -43,6 +143,8 @@ class CapacityScoreRepository
             ->join('indicator', 'indicator_grade_field.indicator_id', '=', 'indicator.id')
             ->join('capacity', 'indicator.capacity_id', '=', 'capacity.id')
             ->where('capacity.classroom_id', $classroomId)
+            ->whereNull('capacity.deleted_at')
+            ->whereNull('indicator.deleted_at')
             ->where('student_indicator_grade.person_id', $personId)
             ->get([
                 'student_indicator_grade.score',
@@ -101,23 +203,13 @@ class CapacityScoreRepository
                     'capacity_id' => $capacityId,
                     'score' => $score,
                     'score_by_weight' => $weight ? round($score * $weight, 2) : null,
+                    'recover_score' => null,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]],
                 ['person_id', 'capacity_id'],
-                ['score', 'score_by_weight', 'updated_at'],
+                ['score', 'score_by_weight', 'recover_score', 'updated_at'],
             );
-
-            if ($score < 10.0 || $score >= 13.0) {
-                DB::table('student_capacity')
-                    ->where('person_id', $personId)
-                    ->where('capacity_id', $capacityId)
-                    ->whereNotNull('recover_score')
-                    ->update([
-                        'recover_score' => null,
-                        'updated_at' => $now,
-                    ]);
-            }
         }
 
         $hadCapacityNotesBefore = DB::table('student_capacity')
@@ -129,33 +221,68 @@ class CapacityScoreRepository
 
         self::removeStale($classroomId, $personId, $indicatorScores->keys()->all(), $capacityScores->keys()->all());
 
-        $participant = Participant::query()
+        $activeIndicatorIds = self::activeIndicatorIds($classroomId);
+        $evaluatedIndicatorIds = $indicatorScores->keys()->map(fn ($id) => (int) $id)->all();
+        $allIndicatorsEvaluated = !empty($activeIndicatorIds)
+            && count(array_diff($activeIndicatorIds, $evaluatedIndicatorIds)) === 0;
+
+        $participant = DB::table('participant')
             ->where('classroom_id', $classroomId)
             ->where('person_id', $personId)
-            ->first();
+            ->first(['id', 'score', 'recover_score']);
 
-        $activeCapacityIds = DB::table('student_capacity')
-            ->join('capacity', 'student_capacity.capacity_id', '=', 'capacity.id')
-            ->where('capacity.classroom_id', $classroomId)
-            ->where('student_capacity.person_id', $personId)
-            ->pluck('capacity.id');
-
-        if ($activeCapacityIds->isEmpty()) {
-            if ($hadCapacityNotesBefore && $participant) {
-                $participant->update(['score' => 0]);
-                return 0.0;
+        // No se calcula promedio final si al menos un indicador activo está totalmente vacío.
+        if (!empty($activeIndicatorIds) && !$allIndicatorsEvaluated) {
+            if ($participant) {
+                DB::table('participant')
+                    ->where('id', $participant->id)
+                    ->update([
+                        'score' => 0.00,
+                        'recover_score' => null,
+                        'updated_at' => $now,
+                    ]);
             }
-            return (float) ($participant?->score ?? 0);
+            return 0.0;
         }
 
-        $final = DB::table('student_capacity')
-            ->where('person_id', $personId)
-            ->whereIn('capacity_id', $activeCapacityIds)
-            ->avg(DB::raw('COALESCE(recover_score, score)'));
+        $baseFinal = self::calculateBaseFinal($classroomId, $personId);
 
-        $final = self::round($final);
+        if ($baseFinal === null) {
+            if ($hadCapacityNotesBefore && $participant) {
+                DB::table('participant')
+                    ->where('id', $participant->id)
+                    ->update([
+                        'score' => 0.00,
+                        'recover_score' => null,
+                        'updated_at' => $now,
+                    ]);
+                return 0.0;
+            }
+            return (float) ($participant->score ?? 0);
+        }
 
-        $participant?->update(['score' => $final]);
+        $recoverScore = ($participant && $participant->recover_score !== null)
+            ? self::round($participant->recover_score)
+            : null;
+
+        // La evaluación de recuperación de fin de curso solo aplica si el promedio
+        // base está entre 10 y < 13; cuando existe, reemplaza a todas las demás notas.
+        if (self::isRecoveryEligible($baseFinal)) {
+            $final = $recoverScore !== null ? $recoverScore : $baseFinal;
+        } else {
+            $recoverScore = null;
+            $final = $baseFinal;
+        }
+
+        if ($participant) {
+            DB::table('participant')
+                ->where('id', $participant->id)
+                ->update([
+                    'score' => $final,
+                    'recover_score' => $recoverScore,
+                    'updated_at' => $now,
+                ]);
+        }
 
         return (float) $final;
     }
@@ -177,7 +304,6 @@ class CapacityScoreRepository
                 ->where('classroom_id', $classroomId)
                 ->select('id'))
             ->when(!empty($capacityIds), fn ($q) => $q->whereNotIn('capacity_id', $capacityIds))
-            ->whereNull('recover_score')
             ->delete();
     }
 

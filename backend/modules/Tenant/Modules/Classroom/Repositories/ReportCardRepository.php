@@ -179,6 +179,10 @@ class ReportCardRepository
                 'classroom.id as classroom_id',
                 'course.id as course_id',
                 'course.name as course',
+                'course.credits',
+                'course.theoretical_credits',
+                'course.practical_credits',
+                'course.course_type',
                 'study_program.id as study_program_id',
                 'study_program.name as study_program',
                 'cycle.id as cycle_id',
@@ -225,6 +229,7 @@ class ReportCardRepository
 
         $attByRoom = [];
         $evaluatedRooms = [];
+        $totalIndByRoom = [];
         if (!empty($classroomIds)) {
             $attRows = DB::table('assistance')
                 ->selectRaw("
@@ -243,24 +248,62 @@ class ReportCardRepository
             }
 
             if (!$isFinishedPeriod) {
-                $evalCapRooms = DB::table('student_capacity')
-                    ->join('capacity', 'student_capacity.capacity_id', '=', 'capacity.id')
+                $totalIndByRoom = DB::table('indicator')
+                    ->join('capacity', 'indicator.capacity_id', '=', 'capacity.id')
                     ->whereIn('capacity.classroom_id', $classroomIds)
-                    ->where('student_capacity.person_id', $personId)
-                    ->pluck('capacity.classroom_id')
+                    ->whereNull('capacity.deleted_at')
+                    ->whereNull('indicator.deleted_at')
+                    ->groupBy('capacity.classroom_id')
+                    ->selectRaw('capacity.classroom_id, COUNT(DISTINCT indicator.id) as total_inds')
+                    ->pluck('total_inds', 'classroom_id')
+                    ->map(fn ($v) => (int) $v)
                     ->all();
 
-                $evalAnsRooms = DB::table('answer')
-                    ->join('content', 'answer.content_id', '=', 'content.id')
-                    ->join('content_group', 'content.content_group_id', '=', 'content_group.id')
-                    ->whereIn('content_group.classroom_id', $classroomIds)
-                    ->where('answer.person_id', $personId)
-                    ->where('answer.status', AnswerStatus::EVALUATED)
-                    ->pluck('content_group.classroom_id')
+                $evalIndByRoom = DB::table('student_indicator')
+                    ->join('indicator', 'student_indicator.indicator_id', '=', 'indicator.id')
+                    ->join('capacity', 'indicator.capacity_id', '=', 'capacity.id')
+                    ->whereIn('capacity.classroom_id', $classroomIds)
+                    ->where('student_indicator.person_id', $personId)
+                    ->whereNull('capacity.deleted_at')
+                    ->whereNull('indicator.deleted_at')
+                    ->groupBy('capacity.classroom_id')
+                    ->selectRaw('capacity.classroom_id, COUNT(DISTINCT indicator.id) as eval_inds')
+                    ->pluck('eval_inds', 'classroom_id')
+                    ->map(fn ($v) => (int) $v)
                     ->all();
 
-                foreach (array_merge($evalCapRooms, $evalAnsRooms) as $ecid) {
-                    $evaluatedRooms[(int) $ecid] = true;
+                foreach ($totalIndByRoom as $ecid => $tot) {
+                    if ($tot > 0 && (int) ($evalIndByRoom[$ecid] ?? 0) === $tot) {
+                        $evaluatedRooms[(int) $ecid] = true;
+                    }
+                }
+
+                $roomsWithoutIndicators = array_values(array_filter(
+                    $classroomIds,
+                    fn ($cid) => (int) ($totalIndByRoom[$cid] ?? 0) === 0
+                ));
+
+                if (!empty($roomsWithoutIndicators)) {
+                    $evalCapRooms = DB::table('student_capacity')
+                        ->join('capacity', 'student_capacity.capacity_id', '=', 'capacity.id')
+                        ->whereIn('capacity.classroom_id', $roomsWithoutIndicators)
+                        ->whereNull('capacity.deleted_at')
+                        ->where('student_capacity.person_id', $personId)
+                        ->pluck('capacity.classroom_id')
+                        ->all();
+
+                    $evalAnsRooms = DB::table('answer')
+                        ->join('content', 'answer.content_id', '=', 'content.id')
+                        ->join('content_group', 'content.content_group_id', '=', 'content_group.id')
+                        ->whereIn('content_group.classroom_id', $roomsWithoutIndicators)
+                        ->where('answer.person_id', $personId)
+                        ->where('answer.status', AnswerStatus::EVALUATED)
+                        ->pluck('content_group.classroom_id')
+                        ->all();
+
+                    foreach (array_merge($evalCapRooms, $evalAnsRooms) as $ecid) {
+                        $evaluatedRooms[(int) $ecid] = true;
+                    }
                 }
             }
         }
@@ -272,6 +315,8 @@ class ReportCardRepository
         $failedCount = 0;
         $dpiCount = 0;
         $inProgressCount = 0;
+        $totalCredits = 0;
+        $approvedCredits = 0;
 
         foreach ($dedup as $cid => $row) {
             $score = round((float) $row->score, 2);
@@ -286,7 +331,11 @@ class ReportCardRepository
             );
             $eval = DpiConfigRepository::evaluateStudentStatus($absence, $totalMarked, $cfg);
 
-            $hasScore = $isFinishedPeriod || $score > 0 || isset($evaluatedRooms[$cid]);
+            $hasConfiguredIndicators = !$isFinishedPeriod && ((int) ($totalIndByRoom[$cid] ?? 0) > 0);
+            $hasScore = $isFinishedPeriod
+                || ($hasConfiguredIndicators
+                    ? isset($evaluatedRooms[$cid])
+                    : ($score > 0 || isset($evaluatedRooms[$cid])));
 
             if ($eval['is_dpi']) {
                 $condition = 'DESAPROBADO (DPI)';
@@ -315,11 +364,23 @@ class ReportCardRepository
                     ? str_pad((string) (int) $score, 2, '0', STR_PAD_LEFT)
                     : number_format($score, 2, '.', ''));
 
+            $creditsVal = $row->credits !== null ? (int) $row->credits : null;
+            if ($creditsVal !== null) {
+                $totalCredits += $creditsVal;
+                if ($condition === 'APROBADO') {
+                    $approvedCredits += $creditsVal;
+                }
+            }
+
             $courses[] = [
-                'classroom_id'       => $cid,
-                'course_id'          => (int) $row->course_id,
-                'course'             => (string) $row->course,
-                'study_program'      => (string) $row->study_program,
+                'classroom_id'        => $cid,
+                'course_id'           => (int) $row->course_id,
+                'course'              => (string) $row->course,
+                'credits'             => $creditsVal,
+                'theoretical_credits' => $row->theoretical_credits !== null ? (int) $row->theoretical_credits : null,
+                'practical_credits'   => $row->practical_credits !== null ? (int) $row->practical_credits : null,
+                'course_type'         => $row->course_type,
+                'study_program'       => (string) $row->study_program,
                 'cycle'              => (string) $row->cycle,
                 'shift'              => (string) $row->shift,
                 'section'            => (string) $row->section,
@@ -402,6 +463,8 @@ class ReportCardRepository
                 'failed_count'        => $failedCount,
                 'dpi_count'           => $dpiCount,
                 'in_progress_count'   => $inProgressCount,
+                'total_credits'       => $totalCredits,
+                'approved_credits'    => $approvedCredits,
                 'semester_average'    => $semesterAverage,
                 'passing_score'       => self::PASSING_SCORE,
                 'merit_position'      => $meritPosition,

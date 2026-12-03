@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Modules\Shared\Helpers\SessionManager;
+use Modules\Tenant\Modules\Classroom\Models\Classroom;
+use Modules\Tenant\Modules\Classroom\Models\Participant;
 use Modules\Tenant\Modules\Classroom\Models\Student;
 use Modules\Tenant\Modules\Management\Models\Cycle;
 use Modules\Tenant\Modules\Management\Models\Period;
@@ -441,6 +443,9 @@ class UserRepository
                 $updates['registration_date'] = Carbon::now();
             }
             $existing->update($updates);
+            if ($status === 'ACTIVO') {
+                self::syncStudentClassrooms($personId, $periodId, $studyProgramId, $cycleId, $request);
+            }
             return;
         }
 
@@ -452,6 +457,105 @@ class UserRepository
             'status' => $status,
             'registration_date' => Carbon::now(),
         ]);
+
+        if ($status === 'ACTIVO') {
+            self::syncStudentClassrooms($personId, $periodId, $studyProgramId, $cycleId, $request);
+        }
+    }
+
+    /**
+     * Sincroniza al estudiante en las aulas activas del periodo abierto cuando el turno/sección
+     * es explícito o inequívoco, evitando que quede matriculado sin figurar en cursos ni listas.
+     */
+    private static function syncStudentClassrooms(int $personId, int $periodId, int $studyProgramId, int $cycleId, Request $request): void
+    {
+        $period = Period::find($periodId);
+        if (!$period || $period->status !== 'SIN TERMINO') {
+            return;
+        }
+
+        $classrooms = Classroom::query()
+            ->join('course', 'classroom.course_id', '=', 'course.id')
+            ->where('classroom.period_id', $periodId)
+            ->where('course.study_program_id', $studyProgramId)
+            ->where('course.cycle_id', $cycleId)
+            ->whereNull('classroom.deleted_at')
+            ->whereNull('course.deleted_at')
+            ->get([
+                'classroom.id',
+                'classroom.shift_id',
+                'classroom.section_id',
+            ]);
+
+        if ($classrooms->isEmpty()) {
+            return;
+        }
+
+        $targetClassrooms = collect();
+
+        if ($request->filled('shift_id')) {
+            $shiftId = (int) $request->input('shift_id');
+            $filtered = $classrooms->where('shift_id', $shiftId);
+            if ($request->filled('section_id')) {
+                $sectionId = (int) $request->input('section_id');
+                $filtered = $filtered->where('section_id', $sectionId);
+            }
+            $sections = $filtered->pluck('section_id')->unique()->values();
+            if ($sections->count() === 1) {
+                $targetClassrooms = $filtered;
+            }
+        } else {
+            $classroomIds = $classrooms->pluck('id')->all();
+            $enrolledClassroomIds = Participant::where('person_id', $personId)
+                ->whereIn('classroom_id', $classroomIds)
+                ->whereNull('deleted_at')
+                ->pluck('classroom_id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            if (!empty($enrolledClassroomIds)) {
+                $enrolledGroups = $classrooms
+                    ->whereIn('id', $enrolledClassroomIds)
+                    ->map(fn ($c) => $c->shift_id . '-' . $c->section_id)
+                    ->unique()
+                    ->values();
+
+                if ($enrolledGroups->count() === 1) {
+                    $sample = $classrooms->whereIn('id', $enrolledClassroomIds)->first();
+                    $targetClassrooms = $classrooms
+                        ->where('shift_id', $sample->shift_id)
+                        ->where('section_id', $sample->section_id);
+                }
+            } else {
+                $groups = $classrooms
+                    ->map(fn ($c) => $c->shift_id . '-' . $c->section_id)
+                    ->unique()
+                    ->values();
+
+                if ($groups->count() === 1) {
+                    $targetClassrooms = $classrooms;
+                }
+            }
+        }
+
+        foreach ($targetClassrooms as $classroom) {
+            $existing = DB::table('participant')
+                ->where('person_id', $personId)
+                ->where('classroom_id', $classroom->id)
+                ->first();
+
+            if (is_null($existing)) {
+                Participant::create([
+                    'person_id'    => $personId,
+                    'classroom_id' => $classroom->id,
+                    'score'        => 0.00,
+                ]);
+            } elseif (!is_null($existing->deleted_at)) {
+                DB::table('participant')
+                    ->where('id', $existing->id)
+                    ->update(['deleted_at' => null, 'updated_at' => Carbon::now()]);
+            }
+        }
     }
 
     private static function ensureStaffRecords(int $personId, array $rolIds): void

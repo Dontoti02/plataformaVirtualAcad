@@ -119,6 +119,8 @@ class HistoryRepository
         $totalFailed = 0;
         $totalInProgress = 0;
         $totalCoursesCount = 0;
+        $totalCredits = 0;
+        $totalApprovedCredits = 0;
 
         foreach ($periodsAsc as $period) {
             $isFinished = $period->status === 'TERMINADO';
@@ -127,6 +129,9 @@ class HistoryRepository
                 ->selectRaw("
                     course.id,
                     course.name,
+                    course.credits,
+                    course.theoretical_credits,
+                    course.practical_credits,
                     cycle.name as cycle_name,
                     study_program.name as study_program,
                     classroom.id as classroom_id,
@@ -146,6 +151,8 @@ class HistoryRepository
 
             $periodSum = 0.0;
             $periodGradedCount = 0;
+            $periodCredits = 0;
+            $periodApprovedCredits = 0;
 
             foreach ($courses as $course) {
                 $cid = (int) $course->classroom_id;
@@ -176,6 +183,18 @@ class HistoryRepository
                     $totalFailed++;
                 }
 
+                $creditsVal = $course->credits !== null ? (int) $course->credits : null;
+                $course->credits = $creditsVal;
+                $course->credits_display = $creditsVal !== null ? (string) $creditsVal : '-';
+                if ($creditsVal !== null) {
+                    $periodCredits += $creditsVal;
+                    $totalCredits += $creditsVal;
+                    if ($course->condition === 'APROBADO') {
+                        $periodApprovedCredits += $creditsVal;
+                        $totalApprovedCredits += $creditsVal;
+                    }
+                }
+
                 $course->is_dpi = $eval['is_dpi'];
                 $course->score_display = $course->condition === 'EN CURSO'
                     ? '-'
@@ -197,6 +216,8 @@ class HistoryRepository
 
             $period->semester_average = $semesterAverage;
             $period->accumulated_average = $accumulatedAverage;
+            $period->semester_credits = $periodCredits;
+            $period->approved_credits = $periodApprovedCredits;
             $period->courses = $courses;
         }
 
@@ -221,6 +242,8 @@ class HistoryRepository
             'approved_courses'    => $totalApproved,
             'failed_courses'      => $totalFailed,
             'in_progress_courses' => $totalInProgress,
+            'total_credits'       => $totalCredits,
+            'approved_credits'    => $totalApprovedCredits,
             'accumulated_average' => $cumCount > 0 ? round($cumSum / $cumCount, 2) : 0,
         ];
 

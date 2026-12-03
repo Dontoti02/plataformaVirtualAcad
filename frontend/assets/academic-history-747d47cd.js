@@ -135,17 +135,23 @@ const AcademicHistoryView = defineComponent({
       let approved = 0;
       let failed = 0;
       let inProgress = 0;
+      let totalCredits = 0;
+      let approvedCredits = 0;
       let latestPpa = 0;
       nonEmptyPeriods.value.forEach((p, idx) => {
         if (idx === 0) latestPpa = Number(p.accumulated_average || 0);
         (p.courses || []).forEach((c) => {
           total++;
-          if (c.condition === "APROBADO") approved++;
-          else if (String(c.condition).startsWith("DESAPROBADO")) failed++;
+          const cr = c.credits !== null && c.credits !== undefined ? Number(c.credits) : 0;
+          totalCredits += cr;
+          if (c.condition === "APROBADO") {
+            approved++;
+            approvedCredits += cr;
+          } else if (String(c.condition).startsWith("DESAPROBADO")) failed++;
           else if (c.condition === "EN CURSO") inProgress++;
         });
       });
-      return { total, approved, failed, inProgress, ppa: latestPpa };
+      return { total, approved, failed, inProgress, totalCredits, approvedCredits, ppa: latestPpa };
     });
 
     const loadFilters = async () => {
@@ -458,7 +464,7 @@ const AcademicHistoryView = defineComponent({
                       h(VRow, { class: "mb-4" }, {
                         default: () => [
                           renderKpiCard("Promedio Acumulado (PPA)", Number(recordSummary.value.ppa).toFixed(2), "Promedio histórico global", "tabler-award", "primary"),
-                          renderKpiCard("Unidades Cursadas", recordSummary.value.total, `En ${nonEmptyPeriods.value.length} semestre(s)`, "tabler-books", "info"),
+                          renderKpiCard("Unidades Cursadas", recordSummary.value.total, `${recordSummary.value.approvedCredits}/${recordSummary.value.totalCredits} créd. aprob.`, "tabler-books", "info"),
                           renderKpiCard("Aprobadas", recordSummary.value.approved, "Nota ≥ 13", "tabler-circle-check", "success"),
                           renderKpiCard("Desaprobadas / En curso", `${recordSummary.value.failed} / ${recordSummary.value.inProgress}`, "Histórico / periodo actual", "tabler-alert-circle", recordSummary.value.failed > 0 ? "error" : "secondary"),
                         ],
@@ -475,7 +481,8 @@ const AcademicHistoryView = defineComponent({
                                       ? h(VChip, { size: "x-small", color: "primary", variant: "tonal" }, { default: () => "Actual" })
                                       : null,
                                   ]),
-                                  h("div", { class: "d-flex gap-2" }, [
+                                  h("div", { class: "d-flex flex-wrap gap-2" }, [
+                                    h(VChip, { color: "secondary", variant: "tonal", size: "small" }, { default: () => `Créditos: ${per.semester_credits ?? 0}` }),
                                     h(VTooltip, { text: "Promedio Ponderado Semestral" }, {
                                       activator: ({ props }) =>
                                         h(VChip, { ...props, color: "primary", variant: "tonal", size: "small" }, { default: () => `PPS: ${Number(per.semester_average || 0).toFixed(2)}` }),
@@ -493,6 +500,7 @@ const AcademicHistoryView = defineComponent({
                                         h("th", null, "#"),
                                         h("th", { class: "text-center" }, "Ciclo"),
                                         h("th", null, "Unidad Didáctica"),
+                                        h("th", { class: "text-center" }, "Créd."),
                                         h("th", { class: "text-center" }, "Nota Final"),
                                         h("th", { class: "text-center" }, "Condición"),
                                       ]),
@@ -505,6 +513,7 @@ const AcademicHistoryView = defineComponent({
                                           h("td", null, idx + 1),
                                           h("td", { class: "text-center" }, u.cycle_name || "-"),
                                           h("td", { class: "font-weight-medium" }, u.name),
+                                          h("td", { class: "text-center font-weight-medium" }, u.credits ?? "-"),
                                           h("td", { class: "text-center font-weight-bold" }, u.score_display ?? u.score),
                                           h("td", { class: "text-center" }, [
                                             h(
@@ -563,7 +572,7 @@ const AcademicHistoryView = defineComponent({
                                 ),
                               ]),
                               h("div", { class: "d-flex justify-space-between text-caption font-weight-semibold mb-1" }, [
-                                h("span", null, `Avance curricular: ${progressData.value.summary.approved_courses} de ${progressData.value.summary.total_courses} unidades didácticas aprobadas`),
+                                h("span", null, `Avance curricular: ${progressData.value.summary.approved_courses} de ${progressData.value.summary.total_courses} unidades aprobadas · Créditos: ${progressData.value.summary.approved_credits ?? 0} / ${progressData.value.summary.total_credits ?? 0}`),
                                 h("span", { class: "text-primary" }, `${Number(progressData.value.summary.progress_percentage).toFixed(1)}%`),
                               ]),
                               h(VProgressLinear, {
@@ -592,11 +601,18 @@ const AcademicHistoryView = defineComponent({
                                   default: () =>
                                     h(VCardText, { class: "pa-4" }, {
                                       default: () => [
-                                        h("div", { class: "d-flex justify-space-between align-center mb-2" }, [
+                                        h("div", { class: "d-flex justify-space-between align-center gap-2 mb-2 flex-wrap" }, [
                                           h("h4", { class: "text-subtitle-1 font-weight-bold mb-0" }, `CICLO ${cy.name}`),
-                                          h(VChip, { size: "x-small", color: cy.approved_courses === cy.total_courses ? "success" : "primary", variant: "tonal" }, {
-                                            default: () => `${cy.approved_courses}/${cy.total_courses} aprobadas`,
-                                          }),
+                                          h("div", { class: "d-flex gap-1" }, [
+                                            (cy.total_credits || 0) > 0
+                                              ? h(VChip, { size: "x-small", color: "info", variant: "tonal" }, {
+                                                  default: () => `${cy.approved_credits ?? 0}/${cy.total_credits} créd.`,
+                                                })
+                                              : null,
+                                            h(VChip, { size: "x-small", color: cy.approved_courses === cy.total_courses ? "success" : "primary", variant: "tonal" }, {
+                                              default: () => `${cy.approved_courses}/${cy.total_courses} aprobadas`,
+                                            }),
+                                          ]),
                                         ]),
                                         h(VTable, { density: "compact", class: "qm-table" }, {
                                           default: () => [
@@ -604,6 +620,7 @@ const AcademicHistoryView = defineComponent({
                                               h("tr", null, [
                                                 h("th", null, "#"),
                                                 h("th", null, "Unidad Didáctica"),
+                                                h("th", { class: "text-center" }, "Créd."),
                                                 h("th", { class: "text-center" }, "Periodo"),
                                                 h("th", { class: "text-center" }, "Nota"),
                                                 h("th", { class: "text-center" }, "Estado"),
@@ -616,6 +633,7 @@ const AcademicHistoryView = defineComponent({
                                                 h("tr", { key: course.course_id }, [
                                                   h("td", null, idx + 1),
                                                   h("td", { class: "font-weight-medium" }, course.name),
+                                                  h("td", { class: "text-center font-weight-medium" }, course.credits ?? "-"),
                                                   h("td", { class: "text-center text-caption" }, course.period),
                                                   h("td", { class: "text-center font-weight-bold" }, course.score_display),
                                                   h("td", { class: "text-center" }, [

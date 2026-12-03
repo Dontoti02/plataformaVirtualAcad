@@ -359,6 +359,8 @@ class AssistanceRepository
                 return self::linkSession($request);
             }
 
+            self::syncMissingParticipantsForDate($classroom, (string) $request->date);
+
             $assistances = $classroom->assistances()
                 ->select([
                     'assistance.id',
@@ -464,6 +466,66 @@ class AssistanceRepository
         Assistance::insert($records);
 
         return self::list($request);
+    }
+
+    /**
+     * Si un estudiante se inscribe al aula después de creada la lista de asistencia de una
+     * fecha en periodo abierto, inserta su fila en blanco para que aparezca al tomar lista.
+     */
+    private static function syncMissingParticipantsForDate(Classroom $classroom, string $targetDate): void
+    {
+        $period = $classroom->period;
+        if (!$period || $period->status !== 'SIN TERMINO') {
+            return;
+        }
+
+        $existingRows = $classroom->assistances()
+            ->whereDate('assistance.created_at', $targetDate)
+            ->whereNull('assistance.deleted_at')
+            ->orderBy('assistance.id', 'asc')
+            ->get(['person_id', 'content_group_id', 'session_name', 'created_at']);
+
+        if ($existingRows->isEmpty()) {
+            return;
+        }
+
+        $existingPersonIds = $existingRows->pluck('person_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->all();
+
+        $missingPersonIds = Participant::where('classroom_id', $classroom->id)
+            ->whereNull('deleted_at')
+            ->whereNotIn('person_id', $existingPersonIds)
+            ->pluck('person_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        if (empty($missingPersonIds)) {
+            return;
+        }
+
+        $template = $existingRows->first();
+        $updatedAt = Carbon::now();
+        $records = [];
+
+        foreach ($missingPersonIds as $personId) {
+            $records[] = [
+                'classroom_id'     => $classroom->id,
+                'content_group_id' => $template->content_group_id,
+                'session_name'     => $template->session_name,
+                'person_id'        => $personId,
+                'status'           => null,
+                'date'             => null,
+                'reason'           => null,
+                'created_at'       => $template->created_at,
+                'updated_at'       => $updatedAt,
+            ];
+        }
+
+        Assistance::insert($records);
     }
 
     public static function mark(int $id, Request $request)

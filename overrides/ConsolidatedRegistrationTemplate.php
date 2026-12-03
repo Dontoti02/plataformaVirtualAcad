@@ -106,11 +106,12 @@ class ConsolidatedRegistrationTemplate
             'A' => 3,
             'B' => 6,
             'C' => 12,
-            'D' => 36,
+            'D' => 34,
             'E' => 10,
-            'F' => 22,
-            'G' => 14,
-            'H' => 16,
+            'F' => 14,
+            'G' => 15,
+            'H' => 11,
+            'I' => 16,
         ];
         foreach ($widths as $col => $w) {
             if (Coordinate::columnIndexFromString($col) <= $lastColIndex) {

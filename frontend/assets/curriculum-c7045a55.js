@@ -24,6 +24,7 @@ import { V as VRow, a as VCol } from "./VRow-d41af6d5.js";
 import { V as VSkeletonLoader } from "./VSkeletonLoader-879d1a83.js";
 import { V as VSpacer } from "./VSpacer-5736ebc7.js";
 import { V as VTable } from "./VTable-57bde743.js";
+import { V as VTabs, a as VTab } from "./VTabs-6536e886.js";
 import { b as routeBlock } from "./route-block-83d24a4e.js";
 
 const buildQuery = (params) => {
@@ -93,6 +94,8 @@ const CurriculumView = defineComponent({
     const studentsLoading = ref(false);
     const listLoading = ref(false);
     const downloading = ref(false);
+    const downloadingPlan = ref(false);
+    const studentTab = ref("progress");
 
     const studyPrograms = ref([]);
     const students = ref([]);
@@ -102,6 +105,26 @@ const CurriculumView = defineComponent({
     const planCycles = ref([]);
     const progressData = ref(null);
     let searchTimer = null;
+
+    const planSummary = computed(() => {
+      let units = 0;
+      let t = 0;
+      let p = 0;
+      let total = 0;
+      (planCycles.value || []).forEach((cy) => {
+        (cy.courses || []).forEach((c) => {
+          units++;
+          t += Number(c.theoretical_credits || 0);
+          p += Number(c.practical_credits || 0);
+          total += Number(c.credits || 0);
+        });
+      });
+      return { units, t, p, total };
+    });
+
+    const selectedProgramObj = computed(() =>
+      studyPrograms.value.find((sp) => sp.id === selectedProgramId.value) || null
+    );
 
     const studentSelectItems = computed(() =>
       students.value.map((s) => ({
@@ -140,9 +163,11 @@ const CurriculumView = defineComponent({
       }
     };
 
-    const loadPlan = async () => {
-      listLoading.value = true;
-      progressData.value = null;
+    const loadPlan = async (keepProgress = false) => {
+      if (!keepProgress) {
+        listLoading.value = true;
+        progressData.value = null;
+      }
       try {
         const payload = isStaff.value ? { study_program_id: selectedProgramId.value } : {};
         const res = await curriculumApi.getCurriculum(payload);
@@ -150,7 +175,7 @@ const CurriculumView = defineComponent({
       } catch (err) {
         toast.error(err?.message || err);
       } finally {
-        listLoading.value = false;
+        if (!keepProgress) listLoading.value = false;
       }
     };
 
@@ -193,6 +218,21 @@ const CurriculumView = defineComponent({
       }
     };
 
+    const handleDownloadOfficialPlan = async (type) => {
+      if (!canShow.value || downloadingPlan.value) return;
+      downloadingPlan.value = true;
+      try {
+        const spId = selectedProgramId.value || progressData.value?.study_program?.id || null;
+        const params = spId ? { study_program_id: spId } : {};
+        const res = await curriculumApi.downloadPlan(type, params);
+        await downloadBlobResponse(res, `plan_de_estudios.${type}`);
+      } catch (err) {
+        toast.error(err?.message || err);
+      } finally {
+        downloadingPlan.value = false;
+      }
+    };
+
     const onStudentSearch = (q) => {
       if (selectedProgramId.value !== null) return;
       if (searchTimer) clearTimeout(searchTimer);
@@ -227,6 +267,7 @@ const CurriculumView = defineComponent({
     onMounted(() => {
       if (userStore.isStudent()) {
         loadProgress();
+        loadPlan(true);
       } else {
         loadFilters();
       }
@@ -317,18 +358,45 @@ const CurriculumView = defineComponent({
                       }),
                     ]
                   : null,
-                h(VCol, { cols: "12", md: isStaff.value ? "4" : "12", class: "d-flex justify-md-end" }, {
-                  default: () =>
+                h(VCol, { cols: "12", md: isStaff.value ? "4" : "12", class: "d-flex flex-wrap gap-2 justify-md-end" }, {
+                  default: () => [
                     h(DownloadReportBtn, {
                       text: selectedPersonId.value || userStore.isStudent() ? "Descargar Avance Curricular" : "Descargar Plan de Estudios",
                       loading: downloading.value,
                       disabled: !canShow.value || listLoading.value,
                       onDownload: handleDownload,
                     }),
+                    userStore.isStudent() || selectedPersonId.value
+                      ? h(DownloadReportBtn, {
+                          text: "Descargar Plan de Estudios",
+                          variant: "outlined",
+                          loading: downloadingPlan.value,
+                          disabled: !canShow.value || listLoading.value,
+                          onDownload: handleDownloadOfficialPlan,
+                        })
+                      : null,
+                  ],
                 }),
               ],
             }),
         }),
+
+        userStore.isStudent()
+          ? h(
+              VTabs,
+              {
+                modelValue: studentTab.value,
+                "onUpdate:modelValue": (val) => (studentTab.value = val),
+                class: "v-tabs-pill mb-4",
+              },
+              {
+                default: () => [
+                  h(VTab, { value: "progress" }, { default: () => "1. Mi Avance Curricular" }),
+                  h(VTab, { value: "plan" }, { default: () => "2. Plan de Estudios Oficial (Créditos)" }),
+                ],
+              }
+            )
+          : null,
 
         !canShow.value
           ? h(VCard, null, {
@@ -351,7 +419,7 @@ const CurriculumView = defineComponent({
                     h(VCol, { key: `sk-${i}`, cols: "12", lg: "6" }, { default: () => h(VSkeletonLoader, { class: "w-100", type: "table" }) })
                   ),
               })
-            : progressData.value
+            : progressData.value && (!userStore.isStudent() || studentTab.value === "progress")
               ? [
                   h(VCard, { class: "mb-4" }, {
                     default: () =>
@@ -368,6 +436,7 @@ const CurriculumView = defineComponent({
                             ]),
                             h("div", { class: "d-flex flex-wrap gap-2" }, [
                               h(VChip, { size: "small", color: "success", variant: "tonal" }, { default: () => `Aprobadas: ${progressData.value.summary.approved_courses}/${progressData.value.summary.total_courses}` }),
+                              h(VChip, { size: "small", color: "info", variant: "tonal" }, { default: () => `Créditos: ${progressData.value.summary.approved_credits ?? 0}/${progressData.value.summary.total_credits ?? 0}` }),
                               h(VChip, { size: "small", color: "error", variant: "tonal" }, { default: () => `Desaprobadas: ${progressData.value.summary.failed_courses}` }),
                               h(VChip, { size: "small", color: "secondary", variant: "tonal" }, { default: () => `Pendientes: ${progressData.value.summary.pending_courses}` }),
                               h(VChip, { size: "small", color: "primary", variant: "tonal" }, { default: () => `PPA: ${Number(progressData.value.summary.accumulated_average).toFixed(2)}` }),
@@ -395,11 +464,18 @@ const CurriculumView = defineComponent({
                               default: () =>
                                 h(VCardText, { class: "pa-4" }, {
                                   default: () => [
-                                    h("div", { class: "d-flex justify-space-between align-center mb-2" }, [
+                                    h("div", { class: "d-flex justify-space-between align-center gap-2 mb-2 flex-wrap" }, [
                                       h("h4", { class: "text-subtitle-1 font-weight-bold mb-0" }, `CICLO ${cy.name}`),
-                                      h(VChip, { size: "x-small", color: cy.approved_courses === cy.total_courses ? "success" : "primary", variant: "tonal" }, {
-                                        default: () => `${cy.approved_courses}/${cy.total_courses} aprobadas`,
-                                      }),
+                                      h("div", { class: "d-flex gap-1" }, [
+                                        cy.total_credits > 0
+                                          ? h(VChip, { size: "x-small", color: "info", variant: "tonal" }, {
+                                              default: () => `${cy.approved_credits ?? 0}/${cy.total_credits} créd.`,
+                                            })
+                                          : null,
+                                        h(VChip, { size: "x-small", color: cy.approved_courses === cy.total_courses ? "success" : "primary", variant: "tonal" }, {
+                                          default: () => `${cy.approved_courses}/${cy.total_courses} aprobadas`,
+                                        }),
+                                      ]),
                                     ]),
                                     h(VTable, { density: "compact", class: "qm-table" }, {
                                       default: () => [
@@ -407,6 +483,7 @@ const CurriculumView = defineComponent({
                                           h("tr", null, [
                                             h("th", null, "#"),
                                             h("th", null, "Unidad Didáctica"),
+                                            h("th", { class: "text-center" }, "Créd."),
                                             h("th", { class: "text-center" }, "Periodo"),
                                             h("th", { class: "text-center" }, "Nota"),
                                             h("th", { class: "text-center" }, "Estado"),
@@ -419,6 +496,7 @@ const CurriculumView = defineComponent({
                                             h("tr", { key: course.course_id }, [
                                               h("td", null, idx + 1),
                                               h("td", { class: "font-weight-medium" }, course.name),
+                                              h("td", { class: "text-center font-weight-medium" }, course.credits ?? "-"),
                                               h("td", { class: "text-center text-caption" }, course.period),
                                               h("td", { class: "text-center font-weight-bold" }, course.score_display),
                                               h("td", { class: "text-center" }, [
@@ -444,33 +522,77 @@ const CurriculumView = defineComponent({
                       ),
                   }),
                 ]
-              : // Plain Plan de Estudios view (no student selected)
+              : // Plain Plan de Estudios view (with T/P/Total credits)
                 h(VCard, null, {
                   default: () =>
                     h(VCardText, { class: "pa-4" }, {
                       default: () => [
+                        planSummary.value.total > 0
+                          ? h("div", { class: "d-flex flex-wrap justify-space-between align-center gap-2 mb-3" }, [
+                              h("div", null, [
+                                h(
+                                  "div",
+                                  { class: "text-subtitle-1 font-weight-bold" },
+                                  selectedProgramObj.value?.name || progressData.value?.study_program?.name || "Plan de Estudios 2026"
+                                ),
+                                h(
+                                  "div",
+                                  { class: "text-caption text-medium-emphasis" },
+                                  "Los totales incluyen las experiencias formativas en situaciones reales de trabajo."
+                                ),
+                              ]),
+                              h("div", { class: "d-flex flex-wrap gap-2" }, [
+                                h(VChip, { size: "small", color: "secondary", variant: "tonal" }, { default: () => `${planSummary.value.units} unidades` }),
+                                h(VChip, { size: "small", color: "info", variant: "tonal" }, { default: () => `Teóricos: ${planSummary.value.t}` }),
+                                h(VChip, { size: "small", color: "warning", variant: "tonal" }, { default: () => `Prácticos: ${planSummary.value.p}` }),
+                                h(VChip, { size: "small", color: "primary", variant: "flat" }, { default: () => `Total créditos: ${planSummary.value.total}` }),
+                              ]),
+                            ])
+                          : null,
                         h(VDivider, { class: "mb-4" }),
                         h(VRow, null, {
                           default: () =>
                             planCycles.value.map((cy) =>
                               h(VCol, { key: cy.id, cols: "12", lg: "6", class: "my-2" }, {
                                 default: () => [
-                                  h("div", { class: "text-center text-h5 mb-2 font-weight-bold" }, `CICLO ${cy.name}`),
+                                  h("div", { class: "d-flex justify-space-between align-center mb-2" }, [
+                                    h("div", { class: "text-subtitle-1 font-weight-bold" }, `CICLO ${cy.name}`),
+                                    (cy.total_credits || 0) > 0
+                                      ? h(VChip, { size: "x-small", color: "primary", variant: "tonal" }, {
+                                          default: () => `T: ${cy.total_theoretical_credits || 0} · P: ${cy.total_practical_credits || 0} · Total: ${cy.total_credits} créd.`,
+                                        })
+                                      : null,
+                                  ]),
                                   h(VTable, { density: "compact", class: "qm-table" }, {
-                                    default: () =>
+                                    default: () => [
+                                      h("thead", null, [
+                                        h("tr", null, [
+                                          h("th", { style: { width: "36px" } }, "#"),
+                                          h("th", null, "Unidad Didáctica"),
+                                          h("th", { class: "text-center" }, "Tipo"),
+                                          h("th", { class: "text-center", title: "Créditos teóricos" }, "T"),
+                                          h("th", { class: "text-center", title: "Créditos prácticos" }, "P"),
+                                          h("th", { class: "text-center", title: "Créditos totales" }, "Créd."),
+                                        ]),
+                                      ]),
                                       h("tbody", null, [
                                         ...(cy.courses || []).map((course, idx) =>
                                           h("tr", { key: `course-${cy.id}-${idx}` }, [
-                                            h("td", { style: { width: "44px" } }, idx + 1),
-                                            h("td", null, course.name),
+                                            h("td", null, idx + 1),
+                                            h("td", { class: "font-weight-medium" }, course.name),
+                                            h("td", { class: "text-center text-caption" }, course.course_type || "-"),
+                                            h("td", { class: "text-center text-caption" }, course.theoretical_credits ?? "-"),
+                                            h("td", { class: "text-center text-caption" }, course.practical_credits ?? "-"),
+                                            h("td", { class: "text-center font-weight-bold" }, course.credits ?? "-"),
                                           ])
                                         ),
                                         (cy.courses || []).length === 0
                                           ? h("tr", null, [
-                                              h("td", { class: "text-center text-body-2", colspan: "2" }, "No hay cursos disponibles"),
+                                              h("td", { class: "text-center text-body-2", colspan: "6" }, "No hay cursos disponibles"),
                                             ])
                                           : null,
                                       ]),
+                                    ],
                                   }),
                                 ],
                               })

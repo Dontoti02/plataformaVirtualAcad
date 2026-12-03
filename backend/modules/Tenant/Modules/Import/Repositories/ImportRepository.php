@@ -5,10 +5,12 @@ namespace Modules\Tenant\Modules\Import\Repositories;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Modules\Shared\Enum\EmailBodyTemplate;
 use Modules\Shared\Services\MailerService;
 use Modules\Shared\Utils\Date;
+use Modules\Tenant\Modules\Classroom\Enums\AnswerStatus;
 use Modules\Tenant\Modules\Classroom\Models\Classroom;
 use Modules\Tenant\Modules\Classroom\Models\Participant;
 use Modules\Tenant\Modules\Classroom\Models\Student;
@@ -614,35 +616,57 @@ class ImportRepository
                 ]);
             }
             try {
-                $user = User::select()
-                    ->where('person_id', $person->id)
-                    ->first();
-                if (is_null($user)) {
-                    //verificar si existe un usuario con el mismo correo
-                    $user = User::select()
-                        ->where('email', $row->email)
-                        ->first();
-                    if (!is_null($user)) {
-                        $log[] = "$now | Correo $row->email ya registrado para otro usuario en la fila $row->id";
-                        continue;
-                    }
-                    $user = User::create([
-                        "person_id" => $person->id,
-                        "email" => $row->email,
-                        "password" => Hash::make($row->document_number),
-                    ]);
-                    $totalUsers++;
-                    self::sendMail($row->name, $row->email, $row->document_number);
-                }
-
                 $rol = Rol::select()
                     ->where('name', 'ESTUDIANTE')
                     ->first();
-                if (!$user->roles->contains($rol)) {
-                    $user->roles()->attach($rol->id);
+
+                $user = User::withTrashed()
+                    ->where('person_id', $person->id)
+                    ->first();
+                if (is_null($user)) {
+                    // Si el correo ya pertenece a otra persona (p. ej. hermanos con correo familiar
+                    // o correos genéricos de importación), se crea una cuenta única por DNI para
+                    // que el estudiante no quede invisible ni bloqueado.
+                    $owner = User::withTrashed()
+                        ->where('email', $row->email)
+                        ->first();
+                    $loginEmail = $row->email;
+                    $usedFallback = false;
+                    if (!is_null($owner)) {
+                        $dni = strtolower(trim((string) $person->document_number));
+                        $fallbackEmail = $dni !== '' ? ($dni . '@iestpela.edu.pe') : '';
+                        if ($fallbackEmail === '' || User::withTrashed()->where('email', $fallbackEmail)->exists()) {
+                            $log[] = "$now | Correo $row->email ya registrado para otro usuario en la fila $row->id";
+                            continue;
+                        }
+                        $loginEmail = $fallbackEmail;
+                        $usedFallback = true;
+                        $log[] = "$now | Correo $row->email ya registrado para otro usuario; cuenta creada con $fallbackEmail en la fila $row->id";
+                    }
+                    $user = User::create([
+                        "person_id" => $person->id,
+                        "rol_id" => $rol ? $rol->id : null,
+                        "email" => $loginEmail,
+                        "password" => Hash::make($row->document_number),
+                    ]);
+                    $totalUsers++;
+                    if (!$usedFallback) {
+                        self::sendMail($row->name, $loginEmail, $row->document_number);
+                    }
+                } elseif ($user->trashed()) {
+                    $user->restore();
+                }
+
+                if ($rol) {
+                    if (is_null($user->rol_id)) {
+                        $user->update(['rol_id' => $rol->id]);
+                    }
+                    if (!$user->roles()->where('rol.id', $rol->id)->exists()) {
+                        $user->roles()->attach($rol->id);
+                    }
                 }
             } catch (Exception $e) {
-                // $log[] = "$now | Correo $row->email ya registrado para $person->names en la fila $row->id";
+                $log[] = "$now | Error al crear/vincular usuario para $person->document_number en la fila $row->id: " . $e->getMessage();
             }
         }
 
@@ -781,12 +805,28 @@ class ImportRepository
                 $totalClassrooms++;
             }
 
-            $participant = Participant::select()
+            $deletedParticipant = Participant::select()
                 ->where('person_id', $person->id)
                 ->where('classroom_id', $classroom->id)
+                ->whereNotNull('deleted_at')
                 ->first();
+            if (!is_null($deletedParticipant)) {
+                DB::table('participant')
+                    ->where('id', $deletedParticipant->id)
+                    ->update(['deleted_at' => null, 'updated_at' => $now]);
+                $deletedParticipant->deleted_at = null;
+                $participant = $deletedParticipant;
+            } else {
+                $participant = Participant::select()
+                    ->where('person_id', $person->id)
+                    ->where('classroom_id', $classroom->id)
+                    ->whereNull('deleted_at')
+                    ->first();
+            }
 
-            $score = is_numeric($row->score) ? (float) $row->score : 0.00;
+            $rawScoreStr = trim((string) ($row->score ?? ''));
+            $hasNumericScore = $rawScoreStr !== '' && is_numeric($rawScoreStr);
+            $score = $hasNumericScore ? round((float) $rawScoreStr, 2) : 0.00;
             if (is_null($participant)) {
                 $participant = Participant::create([
                     "person_id" => $person->id,
@@ -795,8 +835,15 @@ class ImportRepository
                 ]);
                 $totalParticipants++;
             } else {
+                // Protege promedios ya calculados en el aula virtual (Control de Evaluación / tareas / exámenes)
+                // y evita que una reimportación con celdas vacías o 0 en periodo abierto sobrescriba notas.
+                $hasInternalGrades = self::hasInternalClassroomGrades((int) $classroom->id, (int) $person->id);
+                $shouldPreserveOpenScore = $period->status === 'SIN TERMINO'
+                    && (!$hasNumericScore || $score <= 0.0)
+                    && (float) $participant->score > 0.0;
+                $shouldSkipBlank = !$hasNumericScore && (float) $participant->score > 0.0;
 
-                if ($participant->score != $score) {
+                if (!$hasInternalGrades && !$shouldPreserveOpenScore && !$shouldSkipBlank && (float) $participant->score != $score) {
                     $participant->update([
                         "score" => $score,
                     ]);
@@ -826,6 +873,50 @@ class ImportRepository
         ];
 
         return $summary;
+    }
+
+    private static function hasInternalClassroomGrades(int $classroomId, int $personId): bool
+    {
+        if (
+            DB::table('student_capacity')
+                ->join('capacity', 'student_capacity.capacity_id', '=', 'capacity.id')
+                ->where('capacity.classroom_id', $classroomId)
+                ->whereNull('capacity.deleted_at')
+                ->where('student_capacity.person_id', $personId)
+                ->exists()
+        ) {
+            return true;
+        }
+
+        if (
+            DB::table('student_indicator_grade')
+                ->join('indicator_grade_field', 'student_indicator_grade.indicator_grade_field_id', '=', 'indicator_grade_field.id')
+                ->join('indicator', 'indicator_grade_field.indicator_id', '=', 'indicator.id')
+                ->join('capacity', 'indicator.capacity_id', '=', 'capacity.id')
+                ->where('capacity.classroom_id', $classroomId)
+                ->whereNull('capacity.deleted_at')
+                ->whereNull('indicator.deleted_at')
+                ->where('student_indicator_grade.person_id', $personId)
+                ->exists()
+        ) {
+            return true;
+        }
+
+        if (
+            DB::table('answer')
+                ->join('content', 'answer.content_id', '=', 'content.id')
+                ->join('content_group', 'content.content_group_id', '=', 'content_group.id')
+                ->where('content_group.classroom_id', $classroomId)
+                ->whereNull('content_group.deleted_at')
+                ->whereNull('content.deleted_at')
+                ->where('answer.person_id', $personId)
+                ->where('answer.status', AnswerStatus::EVALUATED)
+                ->exists()
+        ) {
+            return true;
+        }
+
+        return false;
     }
 
     private static function sendMail($name, $email, $password)

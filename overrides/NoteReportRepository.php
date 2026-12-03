@@ -38,8 +38,9 @@ class NoteReportRepository
         $classroomId = (int) $request->input('classroom_id');
         $capacityId = $request->input('capacity_id');
 
-        self::authorize($classroomId);
+        $user = self::authorize($classroomId);
         CapacityRepository::ensureGradeFieldTables();
+        CapacityScoreRepository::ensureRecoveryColumn();
 
         $classroom = Classroom::with(['course.studyProgram', 'period', 'shift'])->findOrFail($classroomId);
 
@@ -90,6 +91,7 @@ class NoteReportRepository
                 'participant.person_id',
                 'person.names',
                 'participant.score',
+                'participant.recover_score',
             ]);
 
         $personIds = $students->pluck('person_id');
@@ -135,10 +137,29 @@ class NoteReportRepository
                 'recover_score' => $item->recover_score,
             ]));
 
+        $baseFinalByPerson = $personIds->isNotEmpty()
+            ? DB::table('student_capacity')
+                ->join('capacity', 'student_capacity.capacity_id', '=', 'capacity.id')
+                ->where('capacity.classroom_id', $classroomId)
+                ->whereNull('capacity.deleted_at')
+                ->whereIn('student_capacity.person_id', $personIds)
+                ->groupBy('student_capacity.person_id')
+                ->selectRaw('student_capacity.person_id, AVG(student_capacity.score) as avg_score')
+                ->pluck('avg_score', 'person_id')
+                ->map(fn ($v) => $v !== null ? CapacityScoreRepository::round($v) : null)
+            : collect();
+
+        $activeIndicatorIds = CapacityScoreRepository::activeIndicatorIds($classroomId);
+        $totalActiveIndicators = count($activeIndicatorIds);
+        $evaluatedIndCountByPerson = ($totalActiveIndicators > 0 && $personIds->isNotEmpty())
+            ? CapacityScoreRepository::evaluatedIndicatorCountByPerson($classroomId, $personIds->all())
+            : [];
+
         $structure = self::buildStructure($capacities, $contents, $fieldsByIndicator);
 
         return (object) [
             'classroomId' => $classroomId,
+            'canEditRecovery' => (int) $user->rol_id === RolTenant::TEACHER,
             'classroomColumns' => [
                 'study_program' => 'PROGRAMA DE ESTUDIOS',
                 'module' => 'MÓDULO FORMATIVO',
@@ -163,89 +184,328 @@ class NoteReportRepository
                 $scores,
                 $notesByIndicator,
                 $notesByCapacity,
-                self::evaluatedPersons($classroomId)
+                self::evaluatedPersons($classroomId),
+                $baseFinalByPerson,
+                $totalActiveIndicators,
+                $evaluatedIndCountByPerson
             ),
         ];
     }
 
     /**
-     * Pone (o quita, con valor vacío) la nota de recuperación de cada
-     * estudiante en una capacidad y recalcula su nota final.
+     * Genera los datos para el Acta Oficial de Notas de una unidad didáctica.
+     * Solo considera con nota final a los estudiantes que tengan todos los
+     * indicadores evaluados (en periodos activos con indicadores configurados).
+     */
+    public static function officialAct(Request $request): object
+    {
+        NoteHelper::validateReportRequest($request);
+
+        $classroomId = (int) $request->input('classroom_id');
+        self::authorize($classroomId);
+        CapacityScoreRepository::ensureRecoveryColumn();
+
+        $classroom = Classroom::with([
+            'course.studyProgram',
+            'course.cycle',
+            'period',
+            'shift',
+            'section',
+        ])->findOrFail($classroomId);
+
+        $teacherNames = DB::table('teacher')
+            ->join('person', 'teacher.person_id', '=', 'person.id')
+            ->where('teacher.classroom_id', $classroomId)
+            ->whereNull('person.deleted_at')
+            ->orderBy('teacher.id', 'asc')
+            ->pluck('person.names')
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+        $teacherName = !empty($teacherNames) ? implode(' / ', $teacherNames) : '-';
+
+        $students = Participant::query()
+            ->join('person', 'participant.person_id', '=', 'person.id')
+            ->where('participant.classroom_id', $classroomId)
+            ->orderBy('person.names', 'asc')
+            ->get([
+                'participant.person_id',
+                'person.document_number',
+                'person.names',
+                'participant.score',
+                'participant.recover_score',
+            ]);
+
+        $personIds = $students->pluck('person_id');
+        $isFinishedPeriod = ($classroom->period?->status === 'TERMINADO');
+
+        $activeIndicatorIds = CapacityScoreRepository::activeIndicatorIds($classroomId);
+        $totalActiveIndicators = count($activeIndicatorIds);
+        $evaluatedIndCountByPerson = ($totalActiveIndicators > 0 && $personIds->isNotEmpty())
+            ? CapacityScoreRepository::evaluatedIndicatorCountByPerson($classroomId, $personIds->all())
+            : [];
+
+        $studyProgramId = (int) ($classroom->course?->study_program_id ?? 0);
+        $configsMap = DpiConfigRepository::resolveClassroomConfigsBulk(
+            [$classroomId],
+            [$classroomId => $studyProgramId]
+        );
+        $dpiCfg = $configsMap[$classroomId] ?? DpiConfigRepository::buildRuleMetrics(
+            DpiConfigRepository::DEFAULT_CLASSES,
+            DpiConfigRepository::DEFAULT_DPI_PERCENTAGE,
+            DpiConfigRepository::DEFAULT_RISK_PERCENTAGE
+        );
+
+        $attByPerson = $personIds->isNotEmpty()
+            ? DB::table('assistance')
+                ->selectRaw("
+                    person_id,
+                    SUM(CASE WHEN status = 'absence' THEN 1 ELSE 0 END) as absence_count,
+                    SUM(CASE WHEN status IN ('attended', 'late', 'absence') THEN 1 ELSE 0 END) as total_marked
+                ")
+                ->where('classroom_id', $classroomId)
+                ->whereIn('person_id', $personIds)
+                ->whereNull('deleted_at')
+                ->groupBy('person_id')
+                ->get()
+                ->keyBy('person_id')
+            : collect();
+
+        $rows = [];
+        $approvedCount = 0;
+        $failedCount = 0;
+        $dpiCount = 0;
+        $pendingCount = 0;
+
+        foreach ($students->values() as $idx => $student) {
+            $att = $attByPerson->get($student->person_id);
+            $absence = $att ? (int) $att->absence_count : 0;
+            $totalMarked = $att ? (int) $att->total_marked : 0;
+            $dpiEval = DpiConfigRepository::evaluateStudentStatus($absence, $totalMarked, $dpiCfg);
+            $isDpi = (bool) $dpiEval['is_dpi'];
+
+            if ($totalActiveIndicators > 0) {
+                $finalComplete = ((int) ($evaluatedIndCountByPerson[$student->person_id] ?? 0)) === $totalActiveIndicators;
+            } else {
+                $finalComplete = $isFinishedPeriod || ((float) ($student->score ?? 0) > 0);
+            }
+
+            if ($isDpi) {
+                $scoreInt = $finalComplete
+                    ? max(0, min(20, (int) round((float) $student->score, 0, PHP_ROUND_HALF_UP)))
+                    : null;
+                $scoreNum = $scoreInt !== null ? str_pad((string) $scoreInt, 2, '0', STR_PAD_LEFT) : '-';
+                $scoreWords = $scoreInt !== null ? self::scoreToSpanishWords($scoreInt) : '-';
+                $observation = 'DESAPROBADO (DPI)';
+                $dpiCount++;
+                $failedCount++;
+            } elseif (!$finalComplete) {
+                $scoreInt = null;
+                $scoreNum = '-';
+                $scoreWords = '-';
+                $observation = 'PENDIENTE';
+                $pendingCount++;
+            } else {
+                $scoreInt = max(0, min(20, (int) round((float) $student->score, 0, PHP_ROUND_HALF_UP)));
+                $scoreNum = str_pad((string) $scoreInt, 2, '0', STR_PAD_LEFT);
+                $scoreWords = self::scoreToSpanishWords($scoreInt);
+                if ($scoreInt >= (int) CapacityScoreRepository::PASSING_MIN) {
+                    $observation = 'APROBADO';
+                    $approvedCount++;
+                } else {
+                    $observation = 'DESAPROBADO';
+                    $failedCount++;
+                }
+            }
+
+            $rows[] = [
+                'number' => $idx + 1,
+                'code' => (string) ($student->document_number ?? '-'),
+                'names' => mb_strtoupper(trim((string) $student->names), 'UTF-8'),
+                'score_int' => $scoreInt,
+                'score_num' => $scoreNum,
+                'score_words' => $scoreWords,
+                'observation' => $observation,
+                'is_dpi' => $isDpi,
+                'final_complete' => $finalComplete,
+            ];
+        }
+
+        $credits = $classroom->course?->credits;
+        $creditsDisplay = ($credits !== null && $credits !== '')
+            ? number_format((float) $credits, 2, '.', '')
+            : '-';
+
+        return (object) [
+            'classroomId' => $classroomId,
+            'period' => (string) ($classroom->period?->name ?? '-'),
+            'studyProgram' => (string) ($classroom->course?->studyProgram?->name ?? '-'),
+            'course' => (string) ($classroom->course?->name ?? '-'),
+            'semester' => (string) ($classroom->course?->cycle?->name ?? '-'),
+            'teacher' => $teacherName,
+            'modality' => 'REGULAR',
+            'campus' => 'PRINCIPAL',
+            'shift' => (string) ($classroom->shift?->name ?? '-'),
+            'section' => (string) ($classroom->section?->name ?? '-'),
+            'credits' => $credits !== null ? (float) $credits : null,
+            'creditsDisplay' => $creditsDisplay,
+            'students' => $rows,
+            'summary' => [
+                'total' => count($rows),
+                'approved' => $approvedCount,
+                'failed' => $failedCount,
+                'dpi' => $dpiCount,
+                'pending' => $pendingCount,
+            ],
+        ];
+    }
+
+    public static function scoreToSpanishWords(int $score): string
+    {
+        $words = [
+            0 => 'Cero',
+            1 => 'Uno',
+            2 => 'Dos',
+            3 => 'Tres',
+            4 => 'Cuatro',
+            5 => 'Cinco',
+            6 => 'Seis',
+            7 => 'Siete',
+            8 => 'Ocho',
+            9 => 'Nueve',
+            10 => 'Diez',
+            11 => 'Once',
+            12 => 'Doce',
+            13 => 'Trece',
+            14 => 'Catorce',
+            15 => 'Quince',
+            16 => 'Dieciséis',
+            17 => 'Diecisiete',
+            18 => 'Dieciocho',
+            19 => 'Diecinueve',
+            20 => 'Veinte',
+        ];
+
+        return $words[$score] ?? (string) $score;
+    }
+
+    /**
+     * Pone (o quita, con valor vacío) la nota de recuperación final del curso
+     * para cada estudiante. Solo está permitido para el rol Docente asignado y
+     * únicamente cuando el promedio base del curso está entre 10 y < 13; la nota
+     * ingresada reemplaza a todas las demás notas en el promedio final.
      */
     public static function saveRecovery(Request $request)
     {
         NoteHelper::validateRecoveryRequest($request);
+        CapacityScoreRepository::ensureRecoveryColumn();
 
-        $notes = $request->input('notes');
+        $session = SessionManager::get();
+        $user = User::find($session->id);
 
-        $capacities = Capacity::query()
-            ->whereIn('id', array_column($notes, 'capacityId'))
-            ->get()
-            ->keyBy('id');
-
-        foreach ($capacities->pluck('classroom_id')->unique() as $classroomId) {
-            self::authorize($classroomId);
-            PeriodHelper::validateByClassroom($classroomId);
+        if (!$user || (int) $user->rol_id !== RolTenant::TEACHER) {
+            throw new Exception('Solo los usuarios con rol Docente pueden registrar notas de recuperación.');
         }
 
+        $notes = $request->input('notes', []);
+        $requestClassroomId = $request->filled('classroom_id') ? (int) $request->input('classroom_id') : null;
+
+        $capacityIds = array_values(array_filter(array_column($notes, 'capacityId')));
+        $capacities = !empty($capacityIds)
+            ? Capacity::query()->whereIn('id', $capacityIds)->get()->keyBy('id')
+            : collect();
+
+        $classroomIds = [];
+        foreach ($notes as $note) {
+            $cid = $requestClassroomId ?? (isset($note['capacityId'], $capacities[$note['capacityId']])
+                ? (int) $capacities[$note['capacityId']]->classroom_id
+                : null);
+            if (!$cid) {
+                throw new Exception('No se pudo identificar la unidad didáctica para registrar la recuperación.');
+            }
+            $classroomIds[$cid] = true;
+        }
+
+        foreach (array_keys($classroomIds) as $classroomId) {
+            ClassroomHelper::validateTeacherAccess($user->person_id, (int) $classroomId);
+            PeriodHelper::validateByClassroom((int) $classroomId);
+        }
+
+        $now = now();
         $result = [];
         $recalculate = [];
 
-        foreach ($notes as $note) {
-            $classroomId = $capacities[$note['capacityId']]->classroom_id;
+        DB::transaction(function () use ($notes, $requestClassroomId, $capacities, $now, &$result, &$recalculate) {
+            foreach ($notes as $note) {
+                $studentId = (int) $note['studentId'];
+                $classroomId = $requestClassroomId ?? (int) $capacities[$note['capacityId']]->classroom_id;
 
-            $isParticipant = Participant::query()
-                ->where('classroom_id', $classroomId)
-                ->where('person_id', $note['studentId'])
-                ->exists();
+                $participant = DB::table('participant')
+                    ->where('classroom_id', $classroomId)
+                    ->where('person_id', $studentId)
+                    ->first(['id', 'score', 'recover_score']);
 
-            if (!$isParticipant) {
-                throw new Exception('El estudiante no pertenece a esta clase.');
+                if (!$participant) {
+                    throw new Exception('El estudiante no pertenece a esta clase.');
+                }
+
+                $rawRec = $note['value'] ?? null;
+                $recoverScore = ($rawRec === null || $rawRec === '') ? null : round((float) $rawRec, 2);
+
+                $activeIndIds = CapacityScoreRepository::activeIndicatorIds($classroomId);
+                if ($recoverScore !== null && !empty($activeIndIds) && !CapacityScoreRepository::hasAllIndicatorsEvaluated($classroomId, $studentId)) {
+                    throw new Exception('No se puede registrar recuperación mientras existan indicadores sin notas registradas.');
+                }
+
+                $baseFinal = CapacityScoreRepository::calculateBaseFinal($classroomId, $studentId);
+
+                if ($recoverScore !== null) {
+                    if ($baseFinal === null) {
+                        throw new Exception('El estudiante aún no tiene todas sus notas registradas en esta unidad didáctica.');
+                    }
+                    if ($baseFinal < CapacityScoreRepository::RECOVERY_MIN) {
+                        throw new Exception('Las notas menores a 10 no tienen opción a recuperación.');
+                    }
+                    if ($baseFinal >= CapacityScoreRepository::PASSING_MIN) {
+                        throw new Exception('El estudiante ya alcanzó la nota mínima aprobatoria (13) y no requiere recuperación.');
+                    }
+                }
+
+                $updated = DB::table('participant')
+                    ->where('id', $participant->id)
+                    ->update([
+                        'recover_score' => $recoverScore,
+                        'updated_at' => $now,
+                    ]);
+
+                // Limpia cualquier recuperación legada por capacidad para mantener
+                // la recuperación de fin de curso como única fuente de verdad.
+                DB::table('student_capacity')
+                    ->where('person_id', $studentId)
+                    ->whereIn('capacity_id', DB::table('capacity')
+                        ->where('classroom_id', $classroomId)
+                        ->select('id'))
+                    ->whereNotNull('recover_score')
+                    ->update([
+                        'recover_score' => null,
+                        'updated_at' => $now,
+                    ]);
+
+                $result[] = [
+                    'student_id' => $studentId,
+                    'classroom_id' => $classroomId,
+                    'value' => $recoverScore,
+                    'updated' => $updated >= 0,
+                ];
+
+                $recalculate[$classroomId . '-' . $studentId] = [$classroomId, $studentId];
             }
 
-            $rawRec = $note['value'] ?? null;
-            $recoverScore = ($rawRec === null || $rawRec === '') ? null : round((float) $rawRec, 2);
-
-            $studentCapacity = StudentCapacity::query()
-                ->where('person_id', $note['studentId'])
-                ->where('capacity_id', $note['capacityId'])
-                ->first();
-
-            if ($recoverScore !== null) {
-                if (!$studentCapacity) {
-                    throw new Exception('El estudiante aún no tiene nota registrada en esta capacidad.');
-                }
-                $baseScore = (float) $studentCapacity->score;
-                if ($baseScore < 10.0) {
-                    throw new Exception('Las notas menores a 10 no tienen opción a recuperación.');
-                }
-                if ($baseScore >= 13.0) {
-                    throw new Exception('La capacidad ya alcanza la nota mínima aprobatoria (13) y no requiere recuperación.');
-                }
+            foreach ($recalculate as [$classroomId, $personId]) {
+                CapacityScoreRepository::recalculate($classroomId, $personId);
             }
-
-            $updated = $studentCapacity
-                ? StudentCapacity::query()
-                    ->where('person_id', $note['studentId'])
-                    ->where('capacity_id', $note['capacityId'])
-                    ->update(['recover_score' => $recoverScore])
-                : 0;
-
-            $result[] = [
-                'student_id' => $note['studentId'],
-                'capacity_id' => $note['capacityId'],
-                'value' => $recoverScore,
-                'updated' => $updated > 0,
-            ];
-
-            $recalculate[$classroomId . '-' . $note['studentId']] = [$classroomId, (int) $note['studentId']];
-        }
-
-        // Cada estudiante con su nota final recalculada (en la línea actual solo
-        // se hacía con el último de la lista).
-        foreach ($recalculate as [$classroomId, $personId]) {
-            CapacityScoreRepository::recalculate($classroomId, $personId);
-        }
+        });
 
         return $result;
     }
@@ -340,6 +600,7 @@ class NoteReportRepository
     {
         NoteHelper::validateClearStudentRequest($request);
         CapacityRepository::ensureGradeFieldTables();
+        CapacityScoreRepository::ensureRecoveryColumn();
 
         $classroomId = (int) $request->input('classroom_id');
         $studentId = (int) $request->input('student_id');
@@ -411,7 +672,13 @@ class NoteReportRepository
                 ->delete();
         }
 
-        $participant->update(['score' => 0.00]);
+        DB::table('participant')
+            ->where('id', $participant->id)
+            ->update([
+                'score' => 0.00,
+                'recover_score' => null,
+                'updated_at' => now(),
+            ]);
         CapacityScoreRepository::recalculate($classroomId, $studentId);
 
         return self::report(new Request(['classroom_id' => $classroomId]));
@@ -513,7 +780,7 @@ class NoteReportRepository
                     'id' => $indicator->id,
                     'label' => 'INDICADOR DE LOGRO N° ' . ($indicatorIndex + 1),
                     'name' => $indicator->name,
-                    'span' => count($contentKeys) + 2,
+                    'span' => count($contentKeys) + 1,
                     'weeks' => $weeks,
                     'contents' => $contentKeys,
                 ];
@@ -544,9 +811,19 @@ class NoteReportRepository
         return 'N' . ($index + 1);
     }
 
-    private static function buildStudents($students, array $structure, $scores, $notesByIndicator, $notesByCapacity, $evaluatedPersons): array
-    {
+    private static function buildStudents(
+        $students,
+        array $structure,
+        $scores,
+        $notesByIndicator,
+        $notesByCapacity,
+        $evaluatedPersons,
+        $baseFinalByPerson = null,
+        int $totalActiveIndicators = 0,
+        array $evaluatedIndCountByPerson = []
+    ): array {
         $rows = [];
+        $baseFinalByPerson = $baseFinalByPerson ?? collect();
 
         foreach ($students->values() as $index => $student) {
             $studentScores = $scores->get($student->person_id);
@@ -581,19 +858,26 @@ class NoteReportRepository
 
                 $capacityNote = $studentCapacities?->get($capacity['id']);
 
-                $capacityScoreVal = $capacityNote['score'] ?? null;
-                $capacityRecoverEligible = $capacityEvaluated
-                    && $capacityScoreVal !== null
-                    && (float) $capacityScoreVal >= 10.0
-                    && (float) $capacityScoreVal < 13.0;
-
                 $capacityCells[$capacity['id']] = $capacityEvaluated
                     ? self::formatScore($capacityNote['score'] ?? null)
                     : '-';
-                $capacityRecoverScores[$capacity['id']] = $capacityRecoverEligible
-                    ? self::formatScore($capacityNote['recover_score'] ?? null)
-                    : '-';
+                $capacityRecoverScores[$capacity['id']] = '-';
             }
+
+            $isEvaluated = $evaluatedPersons->has($student->person_id);
+            $evaluatedIndCount = (int) ($evaluatedIndCountByPerson[$student->person_id] ?? 0);
+            $finalComplete = $totalActiveIndicators > 0
+                ? ($evaluatedIndCount === $totalActiveIndicators)
+                : $isEvaluated;
+            $missingIndicatorsCount = $totalActiveIndicators > 0
+                ? max(0, $totalActiveIndicators - $evaluatedIndCount)
+                : 0;
+
+            $baseFinalVal = $finalComplete ? $baseFinalByPerson->get($student->person_id) : null;
+            $recoveryEligible = $finalComplete && CapacityScoreRepository::isRecoveryEligible($baseFinalVal);
+            $savedRecover = ($recoveryEligible && $student->recover_score !== null)
+                ? self::formatScore($student->recover_score)
+                : '-';
 
             $rows[] = [
                 // La persona: es lo que save-recovery espera como studentId.
@@ -604,7 +888,14 @@ class NoteReportRepository
                 'indicators' => $indicatorCells,
                 'capacities' => $capacityCells,
                 'capacityRecoverScores' => $capacityRecoverScores,
-                'final' => $evaluatedPersons->has($student->person_id)
+                'baseFinal' => ($finalComplete && $baseFinalVal !== null)
+                    ? self::formatScore($baseFinalVal)
+                    : '-',
+                'recoveryEligible' => $recoveryEligible,
+                'recoverScore' => $savedRecover,
+                'finalComplete' => $finalComplete,
+                'missingIndicatorsCount' => $missingIndicatorsCount,
+                'final' => $finalComplete
                     ? self::formatScore($student->score)
                     : '-',
             ];
@@ -660,15 +951,17 @@ class NoteReportRepository
             ->implode(' / ');
     }
 
-    private static function authorize(int $classroomId): void
+    private static function authorize(int $classroomId): User
     {
         $session = SessionManager::get();
         $user = User::find($session->id);
 
         if ((int) $user->rol_id === RolTenant::QUALITY_HEAD) {
-            return;
+            return $user;
         }
 
         ClassroomHelper::validateASTAccess($user->person_id, $user->rol_id, $classroomId);
+
+        return $user;
     }
 }

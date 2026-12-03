@@ -89,6 +89,10 @@ class RegistrationRepository
         $result = Classroom::select([
             'classroom.id',
             'course.name as course',
+            'course.credits',
+            'course.theoretical_credits',
+            'course.practical_credits',
+            'course.course_type',
             'course.cycle_id',
             'cycle.name as cycle_name',
             'person.names as teacher',
@@ -151,7 +155,20 @@ class RegistrationRepository
                   AND cl.period_id = student.period_id
                   AND pa.deleted_at IS NULL
                   AND cl.deleted_at IS NULL
-            ) as total_courses
+            ) as total_courses,
+            (
+                SELECT COALESCE(SUM(co.credits), 0)
+                FROM (
+                    SELECT DISTINCT pa.classroom_id, cl.course_id
+                    FROM participant pa
+                    JOIN classroom cl ON cl.id = pa.classroom_id
+                    WHERE pa.person_id = student.person_id
+                      AND cl.period_id = student.period_id
+                      AND pa.deleted_at IS NULL
+                      AND cl.deleted_at IS NULL
+                ) distinct_enroll
+                JOIN course co ON co.id = distinct_enroll.course_id
+            ) as total_credits
         ")
             ->join('period', 'student.period_id', '=', 'period.id')
             ->join('cycle', 'student.cycle_id', '=', 'cycle.id')
@@ -168,6 +185,9 @@ class RegistrationRepository
                     'classroom.id as classroom_id',
                     'classroom.period_id',
                     'course.name as course',
+                    'course.credits',
+                    'course.theoretical_credits',
+                    'course.practical_credits',
                     'cycle.name as cycle',
                     'shift.name as shift',
                     'section.name as section',
@@ -197,18 +217,22 @@ class RegistrationRepository
                 }
                 $seenRoom[$key] = true;
                 $coursesByPeriod[(int) $cr->period_id][] = [
-                    'classroom_id' => (int) $cr->classroom_id,
-                    'course'       => $cr->course,
-                    'cycle'        => $cr->cycle,
-                    'shift'        => $cr->shift,
-                    'section'      => $cr->section,
-                    'teacher'      => $cr->teacher ?: '-',
+                    'classroom_id'        => (int) $cr->classroom_id,
+                    'course'              => $cr->course,
+                    'credits'             => $cr->credits !== null ? (int) $cr->credits : null,
+                    'theoretical_credits' => $cr->theoretical_credits !== null ? (int) $cr->theoretical_credits : null,
+                    'practical_credits'   => $cr->practical_credits !== null ? (int) $cr->practical_credits : null,
+                    'cycle'               => $cr->cycle,
+                    'shift'               => $cr->shift,
+                    'section'             => $cr->section,
+                    'teacher'             => $cr->teacher ?: '-',
                 ];
             }
         }
 
         $result->each(function ($row) use ($withCourses, $coursesByPeriod) {
             $row->total_courses = (int) $row->total_courses;
+            $row->total_credits = (int) ($row->total_credits ?? 0);
             $row->registration_date_formatted = $row->registration_date
                 ? Carbon::parse($row->registration_date)->format('d/m/Y')
                 : '-';

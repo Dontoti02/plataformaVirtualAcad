@@ -11,7 +11,14 @@ class StudyProgramHelper
 {
     public static function list()
     {
-        return StudyProgram::select('id', 'name')
+        return StudyProgram::select(
+            'id',
+            'name',
+            'plan_units_count',
+            'theoretical_credits',
+            'practical_credits',
+            'total_credits'
+        )
             ->orderBy('name', 'asc')
             ->get();
     }

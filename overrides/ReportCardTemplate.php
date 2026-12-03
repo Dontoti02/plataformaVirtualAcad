@@ -174,11 +174,12 @@ class ReportCardTemplate
         $widths = [
             'A' => 3,
             'B' => 6,
-            'C' => 38,
-            'D' => 9,
-            'E' => 28,
-            'F' => 11,
-            'G' => 20,
+            'C' => 36,
+            'D' => 8,
+            'E' => 8,
+            'F' => 26,
+            'G' => 10,
+            'H' => 18,
         ];
         foreach ($widths as $col => $w) {
             if (Coordinate::columnIndexFromString($col) <= $lastColIndex) {

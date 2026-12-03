@@ -253,11 +253,12 @@
         <table class="data-table">
             <thead>
                 <tr>
-                    <th class="text-center" style="width: 6%;">N°</th>
-                    <th class="text-left" style="width: 40%;">UNIDAD DIDÁCTICA</th>
-                    <th class="text-center" style="width: 8%;">CICLO</th>
+                    <th class="text-center" style="width: 5%;">N°</th>
+                    <th class="text-left" style="width: 36%;">UNIDAD DIDÁCTICA</th>
+                    <th class="text-center" style="width: 7%;">CICLO</th>
+                    <th class="text-center" style="width: 7%;">CRÉD.</th>
                     <th class="text-left" style="width: 22%;">DOCENTE</th>
-                    <th class="text-center" style="width: 9%;">NOTA</th>
+                    <th class="text-center" style="width: 8%;">NOTA</th>
                     <th class="text-center" style="width: 15%;">CONDICIÓN</th>
                 </tr>
             </thead>
@@ -273,6 +274,7 @@
                         <td class="text-center">{{ $idx + 1 }}</td>
                         <td class="text-left">{{ $item['course'] }}</td>
                         <td class="text-center">{{ $item['cycle'] }}</td>
+                        <td class="text-center">{{ isset($item['credits']) && $item['credits'] !== null ? $item['credits'] : '-' }}</td>
                         <td class="text-left">{{ $item['teacher'] }}</td>
                         <td class="text-center" style="font-weight: bold;">{{ $item['score_display'] }}</td>
                         <td class="text-center {{ $condClass }}">{{ $cond }}</td>
@@ -285,16 +287,17 @@
     <div class="summary-box">
         <table class="summary-table">
             <tr>
-                <td><strong>Unidades Didácticas:</strong> {{ $summary['total_courses'] ?? 0 }}</td>
+                <td><strong>U. Didácticas:</strong> {{ $summary['total_courses'] ?? 0 }}</td>
                 <td><strong>Aprobadas:</strong> {{ $summary['approved_count'] ?? 0 }}</td>
                 <td><strong>Desaprobadas:</strong> {{ $summary['failed_count'] ?? 0 }}</td>
+                <td><strong>Créditos:</strong> {{ $summary['approved_credits'] ?? 0 }} / {{ $summary['total_credits'] ?? 0 }}</td>
                 <td class="pps-highlight" style="text-align: right;">
                     PPS: {{ $summary['semester_average'] !== null ? number_format((float) $summary['semester_average'], 2, '.', '') : '-' }}
                 </td>
             </tr>
             @if (!empty($summary['merit_position']))
                 <tr>
-                    <td colspan="4" style="padding-top: 4px; color: #1f3864;">
+                    <td colspan="5" style="padding-top: 4px; color: #1f3864;">
                         <strong>Orden de Mérito en el Programa:</strong> {{ $summary['merit_position'] }}° puesto de {{ $summary['merit_total'] }} estudiantes
                     </td>
                 </tr>

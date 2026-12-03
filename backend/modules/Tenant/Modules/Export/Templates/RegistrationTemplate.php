@@ -139,8 +139,8 @@ class RegistrationTemplate
         // pFour
         $row++;
         $coordinate = 'B' . $row;
-        $value = 'NRO. DE CURSOS: ' . $total;
-        HeaderTemplate::addCell($sheet, $coordinate, $value, 10, false);
+        $value = 'NRO. DE CURSOS: ' . $total . '   |   TOTAL DE CRÉDITOS: ' . ($data->totalCredits ?? 0);
+        HeaderTemplate::addCell($sheet, $coordinate, $value, 10, true);
         $range = $coordinate . ':' . $columnLast . $row;
         $sheet->mergeCells($range);
 

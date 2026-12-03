@@ -37,8 +37,8 @@ class EvaluationService {
   static async getEvaluationRecord(classroomId, capacityId) {
     return await api.post("/tenant/note/report", { classroom_id: classroomId, capacity_id: capacityId });
   }
-  static async updateRecoveryScores(notes) {
-    return await api.post("/tenant/note/save-recovery", { notes });
+  static async updateRecoveryScores(classroomId, notes) {
+    return await api.post("/tenant/note/save-recovery", { classroom_id: classroomId, notes });
   }
   static async saveDirectGrades(classroomId, grades) {
     return await api.post("/tenant/note/save-direct", { classroom_id: classroomId, grades });
@@ -53,6 +53,19 @@ class EvaluationService {
     const ct = String((res && res.headers && res.headers["content-type"]) || "");
     if (ct.includes("application/json") && res && res.data instanceof Blob) {
       let msg = "No se pudo generar el reporte.";
+      try {
+        const parsed = JSON.parse(await res.data.text());
+        if (parsed && parsed.message) msg = parsed.message;
+      } catch {}
+      throw new Error(msg);
+    }
+    return res;
+  }
+  static async downloadOfficialGradeAct(format, classroomId) {
+    const res = await api.getBlob(`/tenant/export/execute/official-grade-act/${format}?classroom_id=${classroomId}`);
+    const ct = String((res && res.headers && res.headers["content-type"]) || "");
+    if (ct.includes("application/json") && res && res.data instanceof Blob) {
+      let msg = "No se pudo generar el acta de notas.";
       try {
         const parsed = JSON.parse(await res.data.text());
         if (parsed && parsed.message) msg = parsed.message;
@@ -141,12 +154,15 @@ const EvaluationControlTableDef = defineComponent({
     );
 
     const effectiveClassroomId = computed(() => props.classroomId || localRecord.value?.classroomId || null);
+    const canEditRecovery = computed(
+      () => Boolean(props.enableEditing && localRecord.value?.canEditRecovery === true)
+    );
 
     const capacities = computed(() =>
       (localRecord.value?.capacities ?? []).map((cap) => {
         const indicators = (cap.indicators ?? []).map((ind) => ({
           ...ind,
-          screenSpan: ind.contents.length + 2,
+          screenSpan: ind.contents.length + 1,
         }));
         return {
           ...cap,
@@ -158,7 +174,7 @@ const EvaluationControlTableDef = defineComponent({
 
     const students = computed(() => localRecord.value?.students ?? []);
     const totalColSpan = computed(
-      () => (props.enableEditing ? 4 : 3) + capacities.value.reduce((acc, cap) => acc + cap.screenSpan, 0)
+      () => (props.enableEditing ? 5 : 4) + capacities.value.reduce((acc, cap) => acc + cap.screenSpan, 0)
     );
 
     const metaItems = computed(() => {
@@ -215,10 +231,10 @@ const EvaluationControlTableDef = defineComponent({
       return Number.isFinite(num) && num < RECOVERY_MIN;
     };
 
-    const isCapacityRecoveryEligible = (student, cap, ind) => {
-      const indVal = student?.indicators?.[ind.id];
-      const capVal = student?.capacities?.[cap.id];
-      return needsRecovery(indVal) && (capVal === undefined || capVal === "-" || needsRecovery(capVal));
+    const studentHasDirtyDirect = (student) => {
+      if (!student) return false;
+      const prefix = `${student.id}|`;
+      return Object.keys(directDraft.value).some((k) => k.startsWith(prefix));
     };
 
     const getSavedDirectStr = (student, colKey) => {
@@ -306,21 +322,18 @@ const EvaluationControlTableDef = defineComponent({
       return formatDecimal(avg);
     };
 
-    const recoverDraftKey = (studentId, capId) => `${studentId}|${capId}`;
-
-    const getSavedRecoverStr = (student, capId) => {
-      const map = student?.capacityRecoverScores;
-      if (!map || Array.isArray(map) || typeof map !== "object") return "";
-      const byCap = map[capId] ?? map[String(capId)];
-      if (byCap === null || byCap === undefined || byCap === "-" || byCap === "") return "";
-      if (typeof byCap === "string" || typeof byCap === "number") return String(byCap);
-      return "";
+    const getSavedRecoverStr = (student) => {
+      const raw = student?.recoverScore;
+      if (raw === null || raw === undefined || raw === "-" || raw === "") return "";
+      return String(raw);
     };
 
-    const getRecoverInputStr = (student, capId) => {
-      const key = recoverDraftKey(student.id, capId);
-      return key in recoverDraft.value ? recoverDraft.value[key] : getSavedRecoverStr(student, capId);
+    const getRecoverInputStr = (student) => {
+      const key = String(student.id);
+      return key in recoverDraft.value ? recoverDraft.value[key] : getSavedRecoverStr(student);
     };
+
+    const isRecoverDirty = (student) => String(student.id) in recoverDraft.value;
 
     const isRecoverStrValid = (str) => {
       if (str === "") return true;
@@ -328,21 +341,10 @@ const EvaluationControlTableDef = defineComponent({
       return Number.isFinite(num) && num >= 0 && num <= 20 && hasAtMost2Decimals(num);
     };
 
-    const getRecoverValue = (student, capIdOrIndId, isCap = false) => {
-      if (isCap) {
-        const s = getRecoverInputStr(student, capIdOrIndId);
-        return s === "" ? null : Number(s);
-      }
-      const cap = capacities.value.find((c) => c.indicators.some((i) => i.id === capIdOrIndId));
-      if (!cap) return null;
-      const s = getRecoverInputStr(student, cap.id);
-      return s === "" ? null : Number(s);
-    };
-
-    const setRecoverInput = (student, capId, val) => {
-      const key = recoverDraftKey(student.id, capId);
+    const setRecoverInput = (student, val) => {
+      const key = String(student.id);
       const str = val === null || val === undefined ? "" : String(val).trim();
-      const saved = getSavedRecoverStr(student, capId);
+      const saved = getSavedRecoverStr(student);
       if (str === saved) {
         delete recoverDraft.value[key];
       } else {
@@ -354,12 +356,9 @@ const EvaluationControlTableDef = defineComponent({
     const dirtyRecoveryList = computed(() => {
       const list = [];
       for (const [k, raw] of Object.entries(recoverDraft.value)) {
-        const sep = k.indexOf("|");
-        const studentId = Number(k.slice(0, sep));
-        const capacityId = Number(k.slice(sep + 1));
+        const studentId = Number(k);
         list.push({
           studentId,
-          capacityId,
           value: raw === "" ? null : round2(raw),
           valid: isRecoverStrValid(raw),
         });
@@ -369,30 +368,71 @@ const EvaluationControlTableDef = defineComponent({
 
     const hasDirtyRecoveries = computed(() => dirtyRecoveryList.value.length > 0);
 
-    const displayFinalScore = (student) => {
-      if (!hasDirtyGrades.value && !hasDirtyRecoveries.value) {
-        return student?.final ?? "-";
+    const areAllIndicatorsEvaluated = (student) => {
+      let totalInds = 0;
+      for (const cap of capacities.value) {
+        for (const ind of cap.indicators) {
+          totalInds++;
+          if (displayIndicatorLogro(student, ind) === "-") return false;
+        }
       }
+      return totalInds > 0;
+    };
+
+    const getLiveBaseFinalNum = (student) => {
+      if (!studentHasDirtyDirect(student)) {
+        if (student?.finalComplete === false) return null;
+        const raw = student?.baseFinal;
+        if (raw === null || raw === undefined || raw === "-" || raw === "") return null;
+        const n = Number(raw);
+        return Number.isFinite(n) ? round2(n) : null;
+      }
+      if (!areAllIndicatorsEvaluated(student)) return null;
       const capAvgs = [];
       for (const cap of capacities.value) {
         const indVals = [];
         for (const ind of cap.indicators) {
           const logroStr = displayIndicatorLogro(student, ind);
-          if (logroStr === "-") continue;
+          if (logroStr === "-") return null;
           const logroNum = Number(logroStr);
-          if (!Number.isFinite(logroNum)) continue;
+          if (!Number.isFinite(logroNum)) return null;
           indVals.push(logroNum);
         }
         if (indVals.length > 0) {
-          const baseCapAvg = round2(indVals.reduce((a, b) => a + b, 0) / indVals.length);
-          const recStr = getRecoverInputStr(student, cap.id);
-          const recNum = recStr !== "" && isRecoverStrValid(recStr) ? Number(recStr) : null;
-          const effective = needsRecovery(baseCapAvg) && recNum !== null ? recNum : baseCapAvg;
-          capAvgs.push(effective);
+          capAvgs.push(round2(indVals.reduce((a, b) => a + b, 0) / indVals.length));
         }
       }
-      if (capAvgs.length === 0) return "-";
-      return formatDecimal(capAvgs.reduce((a, b) => a + b, 0) / capAvgs.length);
+      if (capAvgs.length === 0) return null;
+      return round2(capAvgs.reduce((a, b) => a + b, 0) / capAvgs.length);
+    };
+
+    const isCourseBelowRecoveryFloor = (student) => {
+      const baseNum = getLiveBaseFinalNum(student);
+      return baseNum !== null && isBelowRecoveryFloor(baseNum);
+    };
+
+    const isRecoveryApplied = (student) => {
+      const baseNum = getLiveBaseFinalNum(student);
+      if (baseNum === null || !needsRecovery(baseNum)) return false;
+      const recStr = getRecoverInputStr(student);
+      return recStr !== "" && isRecoverStrValid(recStr);
+    };
+
+    const displayFinalScore = (student) => {
+      if (!studentHasDirtyDirect(student) && !isRecoverDirty(student)) {
+        if (student?.finalComplete === false) return "-";
+        return student?.final ?? "-";
+      }
+      const baseNum = getLiveBaseFinalNum(student);
+      if (baseNum === null) return "-";
+      if (needsRecovery(baseNum)) {
+        const recStr = getRecoverInputStr(student);
+        const recNum = recStr !== "" && isRecoverStrValid(recStr) ? round2(recStr) : null;
+        if (recNum !== null) {
+          return formatDecimal(recNum);
+        }
+      }
+      return formatDecimal(baseNum);
     };
 
     const showRecoveryToolbar = computed(() => hasDirtyRecoveries.value);
@@ -414,20 +454,22 @@ const EvaluationControlTableDef = defineComponent({
         return;
       }
       const cid = effectiveClassroomId.value;
+      if (!cid) {
+        recoveryError.value = "No se pudo identificar la unidad didáctica.";
+        return;
+      }
       savingRecovery.value = true;
       try {
         await EvaluationService.updateRecoveryScores(
+          cid,
           dirtyRecoveryList.value.map((item) => ({
             studentId: item.studentId,
-            capacityId: item.capacityId,
             value: item.value,
           }))
         );
-        if (cid) {
-          const recRes = await EvaluationService.getEvaluationRecord(cid);
-          localRecord.value = recRes.data;
-          emit("updated", recRes.data);
-        }
+        const recRes = await EvaluationService.getEvaluationRecord(cid);
+        localRecord.value = recRes.data;
+        emit("updated", recRes.data);
         recoverDraft.value = {};
         toast.success("Recuperaciones guardadas correctamente.");
       } catch (err) {
@@ -481,9 +523,9 @@ const EvaluationControlTableDef = defineComponent({
     const rowHasSavedData = (stu) => {
       if (!stu) return false;
       if (stu.final !== null && stu.final !== undefined && stu.final !== "-") return true;
+      if (stu.recoverScore !== null && stu.recoverScore !== undefined && stu.recoverScore !== "-") return true;
       if (Object.values(stu.contents || {}).some((v) => v !== null && v !== undefined && v !== "-")) return true;
       if (Object.values(stu.indicators || {}).some((v) => v !== null && v !== undefined && v !== "-")) return true;
-      if (Object.values(stu.capacityRecoverScores || {}).some((v) => v !== null && v !== undefined && v !== "-")) return true;
       return false;
     };
 
@@ -492,7 +534,7 @@ const EvaluationControlTableDef = defineComponent({
       const prefix = `${stu.id}|`;
       return (
         Object.keys(directDraft.value).some((k) => k.startsWith(prefix)) ||
-        Object.keys(recoverDraft.value).some((k) => k.startsWith(prefix))
+        String(stu.id) in recoverDraft.value
       );
     };
 
@@ -510,9 +552,7 @@ const EvaluationControlTableDef = defineComponent({
       for (const k of Object.keys(directDraft.value)) {
         if (k.startsWith(prefix)) delete directDraft.value[k];
       }
-      for (const k of Object.keys(recoverDraft.value)) {
-        if (k.startsWith(prefix)) delete recoverDraft.value[k];
-      }
+      delete recoverDraft.value[String(stu.id)];
 
       if (!hasSaved) {
         toast.info("Se limpiaron los cambios sin guardar de la fila.");
@@ -587,7 +627,7 @@ const EvaluationControlTableDef = defineComponent({
             props.enableEditing && hasDirectFields.value && !hasDirtyGrades.value
               ? withScope(() =>
                   h("div", { class: "grade-hint-bar px-4 py-2 text-caption text-medium-emphasis d-flex align-center gap-2" }, [
-                    h("span", null, "Ingresa notas (0–20, hasta 2 decimales) en los campos habilitados que decidas utilizar por indicador. Las casillas vacías no promedian; aprobatoria ≥ 13 y recuperación opcional solo entre 10 y < 13."),
+                    h("span", null, "Ingresa notas (0–20, hasta 2 decimales) en los campos habilitados por indicador. Las casillas vacías no promedian dentro de un indicador, pero el promedio final solo se calcula cuando todos los indicadores tengan al menos una nota registrada. Aprobatoria ≥ 13; la recuperación final (solo docente) se habilita con promedio entre 10 y < 13 y reemplaza a todas las demás notas."),
                   ])
                 )
               : null,
@@ -637,13 +677,13 @@ const EvaluationControlTableDef = defineComponent({
                 )
               : null,
 
-            showRecoveryToolbar.value && props.enableEditing
+            showRecoveryToolbar.value && canEditRecovery.value
               ? withScope(() =>
                   h("div", { class: "recovery-toolbar px-4 py-3" }, [
                     h("div", { class: "d-flex flex-wrap align-center justify-space-between gap-3" }, [
                       h("div", null, [
                         h("div", { class: "text-subtitle-2 font-weight-bold" }, `Recuperaciones modificadas (${dirtyRecoveryList.value.length})`),
-                        h("div", { class: "text-caption text-medium-emphasis" }, "Solo aplica para notas entre 10 y menores a 13. Guarda únicamente las recuperaciones que hayas registrado o limpiado."),
+                        h("div", { class: "text-caption text-medium-emphasis" }, "Solo aplica cuando el promedio base está entre 10 y < 13. La nota ingresada reemplaza a todas las demás notas en el promedio final."),
                       ]),
                       h("div", { class: "d-flex gap-2" }, [
                         h(
@@ -693,6 +733,7 @@ const EvaluationControlTableDef = defineComponent({
                           ...capacities.value.map((cap) =>
                             h("th", { key: `c-${cap.id}`, colspan: cap.screenSpan, class: "group-capacity" }, `${cap.short}. ${cap.name}`)
                           ),
+                          h("th", { rowspan: "4", class: ["col-recovery", props.enableEditing ? "sticky-right-3" : "sticky-right-2-ro"] }, "RECUPERACIÓN"),
                           h("th", { rowspan: "4", class: ["col-final", props.enableEditing ? "sticky-right-2" : "sticky-right"] }, "PROMEDIO FINAL"),
                           props.enableEditing
                             ? h("th", { rowspan: "4", class: "col-actions sticky-right-1" }, "BORRAR")
@@ -720,7 +761,6 @@ const EvaluationControlTableDef = defineComponent({
                                 ])
                               ),
                               h("th", { key: `l-${ind.id}`, rowspan: "2", class: "col-average" }, "LOGRO"),
-                              h("th", { key: `r-${ind.id}`, rowspan: "2", class: "col-average" }, "RECUPERACIÓN"),
                             ])
                           ),
                         ]),
@@ -795,41 +835,66 @@ const EvaluationControlTableDef = defineComponent({
                                       : "";
                                   return h("td", { key: `li-${ind.id}`, class: ["col-average font-weight-bold", lClass] }, logroStr);
                                 })(),
-                                h("td", { key: `ri-${ind.id}`, class: "col-average recovery-cell" }, [
-                                  props.enableEditing
-                                    ? isCapacityRecoveryEligible(stu, cap, ind)
-                                      ? h(VTextField, {
-                                          key: 1,
-                                          "model-value": getRecoverInputStr(stu, cap.id),
-                                          type: "number",
-                                          min: "0",
-                                          max: "20",
-                                          step: "0.01",
-                                          placeholder: "-",
-                                          density: "compact",
-                                          variant: "outlined",
-                                          "hide-details": "",
-                                          class: [
-                                            "recovery-input",
-                                            !isRecoverStrValid(getRecoverInputStr(stu, cap.id)) ? "grade-input--invalid" : "",
-                                          ],
-                                          "onUpdate:modelValue": (val) => setRecoverInput(stu, cap.id, val),
-                                        })
-                                      : isBelowRecoveryFloor(stu.indicators?.[ind.id])
-                                        ? h(
-                                            "span",
-                                            {
-                                              class: "text-caption text-medium-emphasis",
-                                              title: "Nota menor a 10: sin opción a recuperación",
-                                            },
-                                            "Sin opc."
-                                          )
-                                        : h("span", { class: "text-medium-emphasis" }, "-")
-                                    : h("span", { class: "text-medium-emphasis" }, getRecoverValue(stu, cap.id, true) ?? "-"),
-                                ]),
                               ])
                             ),
-                            h("td", { class: ["col-final font-weight-bold", props.enableEditing ? "sticky-right-2" : "sticky-right", finalClass] }, finalStr),
+                            h("td", { class: ["col-recovery recovery-cell", props.enableEditing ? "sticky-right-3" : "sticky-right-2-ro"] }, [
+                              canEditRecovery.value
+                                ? studentHasDirtyDirect(stu)
+                                  ? h(
+                                      "span",
+                                      {
+                                        class: "text-caption text-medium-emphasis",
+                                        title: "Guarda primero las notas modificadas para habilitar la recuperación",
+                                      },
+                                      "Guardar"
+                                    )
+                                  : stu.recoveryEligible
+                                    ? h(VTextField, {
+                                        key: `rec-${stu.id}`,
+                                        "model-value": getRecoverInputStr(stu),
+                                        type: "number",
+                                        min: "0",
+                                        max: "20",
+                                        step: "0.01",
+                                        placeholder: "-",
+                                        density: "compact",
+                                        variant: "outlined",
+                                        "hide-details": "",
+                                        class: [
+                                          "recovery-input",
+                                          isRecoverDirty(stu) ? "grade-input--dirty" : "",
+                                          !isRecoverStrValid(getRecoverInputStr(stu)) ? "grade-input--invalid" : "",
+                                        ],
+                                        "onUpdate:modelValue": (val) => setRecoverInput(stu, val),
+                                      })
+                                    : isCourseBelowRecoveryFloor(stu)
+                                      ? h(
+                                          "span",
+                                          {
+                                            class: "text-caption text-medium-emphasis",
+                                            title: "Promedio menor a 10: sin opción a recuperación",
+                                          },
+                                          "Sin opc."
+                                        )
+                                      : h("span", { class: "text-medium-emphasis" }, "-")
+                                : h(
+                                    "span",
+                                    { class: stu.recoverScore && stu.recoverScore !== "-" ? "font-weight-bold" : "text-medium-emphasis" },
+                                    stu.recoverScore && stu.recoverScore !== "-" ? stu.recoverScore : "-"
+                                  ),
+                            ]),
+                            h(
+                              "td",
+                              {
+                                class: ["col-final font-weight-bold", props.enableEditing ? "sticky-right-2" : "sticky-right", finalClass],
+                                title: isRecoveryApplied(stu)
+                                  ? `Nota por examen de recuperación (reemplaza el promedio base ${formatDecimal(getLiveBaseFinalNum(stu))})`
+                                  : finalStr === "-" && (rowHasSavedData(stu) || rowHasDraftData(stu))
+                                    ? "Promedio pendiente: todos los indicadores deben tener al menos una nota registrada."
+                                    : undefined,
+                              },
+                              finalStr
+                            ),
                             props.enableEditing
                               ? h("td", { class: "col-actions sticky-right-1" }, [
                                   h(VBtn, {

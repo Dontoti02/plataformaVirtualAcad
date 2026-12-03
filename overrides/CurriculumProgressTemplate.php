@@ -74,10 +74,12 @@ class CurriculumProgressTemplate
 
             $cycleRange = 'B' . $row . ':' . $columnLast . $row;
             $cycleLabel = sprintf(
-                'CICLO %s — Aprobadas: %d / %d',
+                'CICLO %s — Aprobadas: %d / %d | Créditos: %d / %d',
                 $cycle['name'],
                 $cycle['approved_courses'] ?? 0,
-                $cycle['total_courses'] ?? count($courses)
+                $cycle['total_courses'] ?? count($courses),
+                $cycle['approved_credits'] ?? 0,
+                $cycle['total_credits'] ?? 0
             );
             HeaderTemplate::addCell($sheet, 'B' . $row, $cycleLabel, 9.5, true, 'left', false);
             $sheet->mergeCells($cycleRange);
@@ -143,10 +145,11 @@ class CurriculumProgressTemplate
         $widths = [
             'A' => 3,
             'B' => 6,
-            'C' => 42,
-            'D' => 12,
-            'E' => 10,
-            'F' => 20,
+            'C' => 40,
+            'D' => 9,
+            'E' => 11,
+            'F' => 9,
+            'G' => 20,
         ];
         foreach ($widths as $col => $w) {
             if (Coordinate::columnIndexFromString($col) <= $lastColIndex) {

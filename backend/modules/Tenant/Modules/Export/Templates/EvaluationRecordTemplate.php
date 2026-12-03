@@ -40,7 +40,9 @@ class EvaluationRecordTemplate
         $columnBlock = 4;
 
         $blockSpan = array_sum(array_column($data->capacities, 'span'));
-        $columnFinal = $columnBlock + $blockSpan;
+        $columnRecovery = $columnBlock + $blockSpan;
+        $columnFinal = $columnRecovery + 1;
+        $columnRecoveryLetter = Coordinate::stringFromColumnIndex($columnRecovery);
         $columnLast = Coordinate::stringFromColumnIndex($columnFinal);
 
         HeaderTemplate::addHeader($sheet, $data, $columnFinal - 1, $row);
@@ -87,10 +89,12 @@ class EvaluationRecordTemplate
 
         self::addFixedColumn($sheet, $columnNumber, $rowCapacity, $rowType, 'N°');
         self::addFixedColumn($sheet, $columnStudent, $rowCapacity, $rowType, 'ESTUDIANTE');
+        self::addFixedColumn($sheet, $columnRecovery, $rowCapacity, $rowType, 'RECUPERACIÓN');
         self::addFixedColumn($sheet, $columnFinal, $rowCapacity, $rowType, 'PROMEDIO FINAL');
 
         $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($columnNumber))->setWidth(self::WIDTH_NUMBER);
         $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($columnStudent))->setAutoSize(true);
+        $sheet->getColumnDimension($columnRecoveryLetter)->setWidth(self::WIDTH_FINAL);
         $sheet->getColumnDimension($columnLast)->setWidth(self::WIDTH_FINAL);
         self::fill($sheet, $columnLast . $rowCapacity, self::COLOR_CAPACITY);
 
@@ -141,15 +145,13 @@ class EvaluationRecordTemplate
                     }
                 }
 
-                foreach (['LOGRO', 'R'] as $label) {
-                    $columnLetter = Coordinate::stringFromColumnIndex($index);
-                    $coordinate = $columnLetter . $rowWeek;
-                    HeaderTemplate::addCell($sheet, $coordinate, $label, 9, true, 'center', false);
-                    $sheet->mergeCells($coordinate . ':' . $columnLetter . $rowType);
-                    self::fill($sheet, $coordinate, self::COLOR_ACHIEVEMENT);
-                    $sheet->getColumnDimension($columnLetter)->setWidth(self::WIDTH_ACHIEVEMENT);
-                    $index++;
-                }
+                $columnLetter = Coordinate::stringFromColumnIndex($index);
+                $coordinate = $columnLetter . $rowWeek;
+                HeaderTemplate::addCell($sheet, $coordinate, 'LOGRO', 9, true, 'center', false);
+                $sheet->mergeCells($coordinate . ':' . $columnLetter . $rowType);
+                self::fill($sheet, $coordinate, self::COLOR_ACHIEVEMENT);
+                $sheet->getColumnDimension($columnLetter)->setWidth(self::WIDTH_ACHIEVEMENT);
+                $index++;
             }
         }
 
@@ -184,13 +186,11 @@ class EvaluationRecordTemplate
                     HeaderTemplate::addCell($sheet, $coordinate, $student['indicators'][$indicator['id']], 10, true, 'center', false);
                     self::fill($sheet, $coordinate, self::COLOR_ACHIEVEMENT);
                     $index++;
-
-                    $coordinate = Coordinate::stringFromColumnIndex($index) . $row;
-                    HeaderTemplate::addCell($sheet, $coordinate, $student['capacityRecoverScores'][$capacity['id']], 10, true, 'center', false);
-                    self::fill($sheet, $coordinate, self::COLOR_ACHIEVEMENT);
-                    $index++;
                 }
             }
+
+            HeaderTemplate::addCell($sheet, $columnRecoveryLetter . $row, $student['recoverScore'] ?? '-', 10, true, 'center', false);
+            self::fill($sheet, $columnRecoveryLetter . $row, self::COLOR_ACHIEVEMENT);
 
             HeaderTemplate::addCell($sheet, $columnLast . $row, $student['final'], 10, true, 'center', false);
             self::fill($sheet, $columnLast . $row, self::COLOR_FINAL);
@@ -215,6 +215,32 @@ class EvaluationRecordTemplate
                 $sheet->mergeCells($coordinate . ':' . $columnLast . $row);
                 $row++;
             }
+        }
+
+        // Bloque de firmas: solo DOCENTE y COORDINADOR ACADÉMICO.
+        $row += 3;
+        $sheet->getRowDimension($row)->setRowHeight(20);
+        if ($columnFinal >= 5) {
+            $midColIndex = (int) floor((2 + $columnFinal) / 2);
+            $leftEndCol = Coordinate::stringFromColumnIndex(max(3, $midColIndex - 1));
+            $rightStartCol = Coordinate::stringFromColumnIndex(min($columnFinal, $midColIndex + 1));
+        } else {
+            $leftEndCol = 'B';
+            $rightStartCol = $columnLast;
+        }
+
+        $sheet->getStyle('B' . $row . ':' . $leftEndCol . $row)->getBorders()->getTop()
+            ->setBorderStyle(Border::BORDER_THIN)->getColor()->setARGB(Color::COLOR_BLACK);
+        HeaderTemplate::addCell($sheet, 'B' . $row, 'DOCENTE', 9, true, 'center', false);
+        if ($leftEndCol !== 'B') {
+            $sheet->mergeCells('B' . $row . ':' . $leftEndCol . $row);
+        }
+
+        $sheet->getStyle($rightStartCol . $row . ':' . $columnLast . $row)->getBorders()->getTop()
+            ->setBorderStyle(Border::BORDER_THIN)->getColor()->setARGB(Color::COLOR_BLACK);
+        HeaderTemplate::addCell($sheet, $rightStartCol . $row, 'COORDINADOR ACADÉMICO', 9, true, 'center', false);
+        if ($rightStartCol !== $columnLast) {
+            $sheet->mergeCells($rightStartCol . $row . ':' . $columnLast . $row);
         }
 
         $sheet->freezePane(Coordinate::stringFromColumnIndex($columnBlock) . ($rowType + 1));

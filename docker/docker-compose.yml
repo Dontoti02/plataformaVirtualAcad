@@ -40,6 +40,7 @@ services:
       - /srv/latina/overrides/FileController.php:/var/www/html/modules/Tenant/Modules/File/Controllers/FileController.php:ro
       - /srv/latina/overrides/FileUseCases.php:/var/www/html/modules/Tenant/Modules/File/UseCases/FileUseCases.php:ro
       - /srv/latina/overrides/AttendanceConsolidatedTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/AttendanceConsolidatedTemplate.php:ro
+      - /srv/latina/overrides/EvaluationRecordTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/EvaluationRecordTemplate.php:ro
       - /srv/latina/overrides/attendance-consolidated.blade.php:/var/www/html/resources/views/exports/attendance-consolidated.blade.php:ro
       - /srv/latina/overrides/CapacityRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/CapacityRepository.php:ro
       - /srv/latina/overrides/CapacityController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/CapacityController.php:ro
@@ -119,6 +120,10 @@ services:
       - /srv/latina/overrides/ClassroomRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/ClassroomRepository.php:ro
       - /srv/latina/overrides/HomeTeacherRepository.php:/var/www/html/modules/Tenant/Modules/Home/Repositories/HomeTeacherRepository.php:ro
       - /srv/latina/overrides/ScheduleRepository.php:/var/www/html/modules/Tenant/Modules/Schedule/Repositories/ScheduleRepository.php:ro
+      - /srv/latina/overrides/ImportRepository.php:/var/www/html/modules/Tenant/Modules/Import/Repositories/ImportRepository.php:ro
+      - /srv/latina/overrides/ParticipantRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/ParticipantRepository.php:ro
+      - /srv/latina/overrides/OfficialGradeActTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/OfficialGradeActTemplate.php:ro
+      - /srv/latina/overrides/official-grade-act.blade.php:/var/www/html/resources/views/exports/official-grade-act.blade.php:ro
     depends_on:
       mysql: { condition: service_healthy }
       redis: { condition: service_started }
@@ -159,6 +164,7 @@ services:
       - /srv/latina/overrides/FileController.php:/var/www/html/modules/Tenant/Modules/File/Controllers/FileController.php:ro
       - /srv/latina/overrides/FileUseCases.php:/var/www/html/modules/Tenant/Modules/File/UseCases/FileUseCases.php:ro
       - /srv/latina/overrides/AttendanceConsolidatedTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/AttendanceConsolidatedTemplate.php:ro
+      - /srv/latina/overrides/EvaluationRecordTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/EvaluationRecordTemplate.php:ro
       - /srv/latina/overrides/attendance-consolidated.blade.php:/var/www/html/resources/views/exports/attendance-consolidated.blade.php:ro
       - /srv/latina/overrides/CapacityRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/CapacityRepository.php:ro
       - /srv/latina/overrides/CapacityController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/CapacityController.php:ro
@@ -238,6 +244,10 @@ services:
       - /srv/latina/overrides/ClassroomRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/ClassroomRepository.php:ro
       - /srv/latina/overrides/HomeTeacherRepository.php:/var/www/html/modules/Tenant/Modules/Home/Repositories/HomeTeacherRepository.php:ro
       - /srv/latina/overrides/ScheduleRepository.php:/var/www/html/modules/Tenant/Modules/Schedule/Repositories/ScheduleRepository.php:ro
+      - /srv/latina/overrides/ImportRepository.php:/var/www/html/modules/Tenant/Modules/Import/Repositories/ImportRepository.php:ro
+      - /srv/latina/overrides/ParticipantRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/ParticipantRepository.php:ro
+      - /srv/latina/overrides/OfficialGradeActTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/OfficialGradeActTemplate.php:ro
+      - /srv/latina/overrides/official-grade-act.blade.php:/var/www/html/resources/views/exports/official-grade-act.blade.php:ro
     depends_on:
       php: { condition: service_healthy }
 
@@ -267,6 +277,7 @@ services:
       - /srv/latina/overrides/FileController.php:/var/www/html/modules/Tenant/Modules/File/Controllers/FileController.php:ro
       - /srv/latina/overrides/FileUseCases.php:/var/www/html/modules/Tenant/Modules/File/UseCases/FileUseCases.php:ro
       - /srv/latina/overrides/AttendanceConsolidatedTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/AttendanceConsolidatedTemplate.php:ro
+      - /srv/latina/overrides/EvaluationRecordTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/EvaluationRecordTemplate.php:ro
       - /srv/latina/overrides/attendance-consolidated.blade.php:/var/www/html/resources/views/exports/attendance-consolidated.blade.php:ro
       - /srv/latina/overrides/CapacityRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/CapacityRepository.php:ro
       - /srv/latina/overrides/CapacityController.php:/var/www/html/modules/Tenant/Modules/Classroom/Controllers/CapacityController.php:ro
@@ -346,6 +357,10 @@ services:
       - /srv/latina/overrides/ClassroomRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/ClassroomRepository.php:ro
       - /srv/latina/overrides/HomeTeacherRepository.php:/var/www/html/modules/Tenant/Modules/Home/Repositories/HomeTeacherRepository.php:ro
       - /srv/latina/overrides/ScheduleRepository.php:/var/www/html/modules/Tenant/Modules/Schedule/Repositories/ScheduleRepository.php:ro
+      - /srv/latina/overrides/ImportRepository.php:/var/www/html/modules/Tenant/Modules/Import/Repositories/ImportRepository.php:ro
+      - /srv/latina/overrides/ParticipantRepository.php:/var/www/html/modules/Tenant/Modules/Classroom/Repositories/ParticipantRepository.php:ro
+      - /srv/latina/overrides/OfficialGradeActTemplate.php:/var/www/html/modules/Tenant/Modules/Export/Templates/OfficialGradeActTemplate.php:ro
+      - /srv/latina/overrides/official-grade-act.blade.php:/var/www/html/resources/views/exports/official-grade-act.blade.php:ro
     depends_on:
       php: { condition: service_healthy }
 

@@ -40,14 +40,23 @@ class NoteHelper
     public static function validateRecoveryRequest(Request $request)
     {
         $validator = Validator::make($request->all(), [
+            'classroom_id' => 'nullable|integer|exists:classroom,id',
             'notes' => 'required|array|min:1',
             'notes.*.studentId' => 'required|integer|exists:person,id',
-            'notes.*.capacityId' => 'required|integer|exists:capacity,id',
+            'notes.*.capacityId' => 'nullable|integer|exists:capacity,id',
             'notes.*.value' => 'nullable|numeric|min:0|max:20',
         ]);
 
         if ($validator->fails()) {
             throw new Exception($validator->errors()->first());
+        }
+
+        if (!$request->filled('classroom_id')) {
+            foreach ($request->input('notes', []) as $note) {
+                if (empty($note['capacityId'])) {
+                    throw new Exception('Debe indicar la unidad didáctica para registrar la recuperación.');
+                }
+            }
         }
     }
 

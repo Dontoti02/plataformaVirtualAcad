@@ -38,6 +38,7 @@ class ClassroomRepository
             'classroom.period_id',
             'period.name as period',
             'course.name as course',
+            'course.credits',
             'cycle.name as cycle',
             'shift.name as shift',
             'section.name as section',
@@ -105,6 +106,9 @@ class ClassroomRepository
             $classrooms = $period->classrooms()->selectRaw("
                 classroom.id,
                 course.name as course,
+                course.credits,
+                course.theoretical_credits,
+                course.practical_credits,
                 person.names as teacher,
                 cycle.name as cycle,
                 (
@@ -165,6 +169,9 @@ class ClassroomRepository
         $classroom = Classroom::selectRaw("
             classroom.id,
             course.name as course,
+            course.credits,
+            course.theoretical_credits,
+            course.practical_credits,
             person.names as teacher,
             cycle.name as cycle,
             (

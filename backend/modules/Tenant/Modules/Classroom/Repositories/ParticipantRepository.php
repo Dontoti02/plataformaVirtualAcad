@@ -93,7 +93,10 @@ class ParticipantRepository
             'user.last_login',
         ])
             ->join('person', 'teacher.person_id', '=', 'person.id')
-            ->join('user', 'person.id', '=', 'user.person_id')
+            ->leftJoin('user', function ($join) {
+                $join->on('person.id', '=', 'user.person_id')
+                    ->whereNull('user.deleted_at');
+            })
             ->where('teacher.classroom_id', $classroom_id)
             ->orderBy('person.names', 'asc')
             ->get();
@@ -106,7 +109,10 @@ class ParticipantRepository
             'user.last_login',
         ])
             ->join('person', 'participant.person_id', '=', 'person.id')
-            ->join('user', 'person.id', '=', 'user.person_id')
+            ->leftJoin('user', function ($join) {
+                $join->on('person.id', '=', 'user.person_id')
+                    ->whereNull('user.deleted_at');
+            })
             ->where('participant.classroom_id', $classroom_id)
             ->orderBy('person.names', 'asc')
             ->get();

@@ -202,6 +202,7 @@
                     <strong>U. Didácticas:</strong> {{ $summary['total_courses'] ?? 0 }} |
                     <strong>Aprobadas:</strong> {{ $summary['approved_courses'] ?? 0 }} |
                     <strong>Desaprobadas:</strong> {{ $summary['failed_courses'] ?? 0 }} |
+                    <strong>Créditos:</strong> {{ $summary['approved_credits'] ?? 0 }} / {{ $summary['total_credits'] ?? 0 }} |
                     <strong>PPA General:</strong> {{ number_format((float) ($summary['accumulated_average'] ?? 0), 2, '.', '') }}
                 </td>
             </tr>
@@ -255,7 +256,11 @@
                     @endforeach
                 </tbody>
             </table>
-            <div class="period-foot"><strong>NRO. DE UNIDADES DIDÁCTICAS:</strong> {{ count($courses) }}</div>
+            <div class="period-foot">
+                <strong>NRO. DE UNIDADES DIDÁCTICAS:</strong> {{ count($courses) }}
+                &nbsp;&nbsp;|&nbsp;&nbsp;
+                <strong>CRÉDITOS DEL SEMESTRE:</strong> {{ $row['semester_credits'] ?? 0 }}
+            </div>
         </div>
     @endforeach
 </body>

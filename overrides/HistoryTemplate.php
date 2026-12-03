@@ -58,10 +58,12 @@ class HistoryTemplate
             $metaRows[] = [
                 'RESUMEN GENERAL',
                 sprintf(
-                    'U. Didácticas: %d | Aprobadas: %d | Desaprobadas: %d | PPA General: %s',
+                    'U. Didácticas: %d | Aprobadas: %d | Desaprobadas: %d | Créditos: %d / %d | PPA General: %s',
                     $s['total_courses'] ?? 0,
                     $s['approved_courses'] ?? 0,
                     $s['failed_courses'] ?? 0,
+                    $s['approved_credits'] ?? 0,
+                    $s['total_credits'] ?? 0,
                     number_format((float) ($s['accumulated_average'] ?? 0), 2, '.', '')
                 ),
             ];
@@ -159,7 +161,7 @@ class HistoryTemplate
                 ->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setARGB(self::COLOR_BORDER);
 
             $row++;
-            HeaderTemplate::addCell($sheet, 'B' . $row, 'NRO. DE UNIDADES DIDÁCTICAS: ' . $total, 8.5, true, 'left', false);
+            HeaderTemplate::addCell($sheet, 'B' . $row, 'NRO. DE UNIDADES DIDÁCTICAS: ' . $total . '   |   CRÉDITOS DEL SEMESTRE: ' . ($period['semester_credits'] ?? 0), 8.5, true, 'left', false);
             $sheet->mergeCells('B' . $row . ':' . $columnLast . $row);
             $row += 2;
         }
@@ -167,10 +169,11 @@ class HistoryTemplate
         $widths = [
             'A' => 3,
             'B' => 6,
-            'C' => 10,
-            'D' => 42,
-            'E' => 10,
-            'F' => 20,
+            'C' => 9,
+            'D' => 40,
+            'E' => 9,
+            'F' => 10,
+            'G' => 20,
         ];
         foreach ($widths as $col => $w) {
             if (Coordinate::columnIndexFromString($col) <= $lastColIndex) {

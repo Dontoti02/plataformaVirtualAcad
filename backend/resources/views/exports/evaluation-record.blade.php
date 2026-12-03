@@ -68,7 +68,6 @@
                                 <th colspan="{{ $week['span'] }}" class="lvl-week">{{ $week['label'] }}</th>
                             @endforeach
                             <th rowspan="2" class="achievement">LOGRO</th>
-                            <th rowspan="2" class="achievement">R</th>
                         @endforeach
                     </tr>
                     <tr>
@@ -91,7 +90,6 @@
                                     <td>{{ $student['contents'][$contentId] ?? '-' }}</td>
                                 @endforeach
                                 <td class="achievement">{{ $student['indicators'][$indicator['id']] ?? '-' }}</td>
-                                <td>{{ $student['capacityRecoverScores'][$capacity['id']] ?? '-' }}</td>
                             @endforeach
                         </tr>
                     @endforeach
@@ -117,11 +115,12 @@
             <thead>
                 <tr>
                     <th class="lvl-fixed" style="width: 4%;">N°</th>
-                    <th class="lvl-fixed student" style="width: 34%;">ESTUDIANTE</th>
+                    <th class="lvl-fixed student" style="width: 30%;">ESTUDIANTE</th>
                     @foreach ($capacities as $capacity)
                         <th class="lvl-indicator">{{ $capacity['short'] }}</th>
                     @endforeach
-                    <th class="lvl-fixed" style="width: 14%;">PROMEDIO FINAL</th>
+                    <th class="lvl-fixed" style="width: 11%;">RECUPERACIÓN</th>
+                    <th class="lvl-fixed" style="width: 13%;">PROMEDIO FINAL</th>
                 </tr>
             </thead>
             <tbody>
@@ -132,6 +131,7 @@
                         @foreach ($capacities as $capacity)
                             <td class="achievement">{{ $student['capacities'][$capacity['id']] ?? '-' }}</td>
                         @endforeach
+                        <td class="achievement">{{ $student['recoverScore'] ?? '-' }}</td>
                         <td class="final">{{ $student['final'] }}</td>
                     </tr>
                 @endforeach
@@ -148,9 +148,7 @@
             <tr>
                 <td>DOCENTE</td>
                 <td class="spacer"></td>
-                <td>JEFE DE UNIDAD ACADÉMICA</td>
-                <td class="spacer"></td>
-                <td>DIRECCIÓN GENERAL</td>
+                <td>COORDINADOR ACADÉMICO</td>
             </tr>
         </table>
     </div>

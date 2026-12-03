@@ -164,7 +164,11 @@
             @endforeach
         </tbody>
     </table>
-    <p class="pFour"><strong>NRO. DE CURSOS:</strong> {{ count($rows) }}</p>
+    <p class="pFour">
+        <strong>NRO. DE CURSOS:</strong> {{ count($rows) }}
+        &nbsp;&nbsp;|&nbsp;&nbsp;
+        <strong>TOTAL DE CRÉDITOS:</strong> {{ $totalCredits ?? 0 }}
+    </p>
 </body>
 
 </html>

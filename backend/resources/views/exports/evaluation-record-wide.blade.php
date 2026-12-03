@@ -58,6 +58,7 @@
                         {{ $capacity['short'] }}. {{ $capacity['name'] }}
                     </th>
                 @endforeach
+                <th rowspan="4" class="lvl-fixed" style="width: 4.5%;">RECUP.</th>
                 <th rowspan="4" class="lvl-fixed" style="width: 5%;">PROM. FINAL</th>
             </tr>
 
@@ -78,7 +79,6 @@
                             <th colspan="{{ $week['span'] }}" class="lvl-week">{{ $week['label'] }}</th>
                         @endforeach
                         <th rowspan="2" class="achievement">LOGRO</th>
-                        <th rowspan="2" class="achievement">R</th>
                     @endforeach
                 @endforeach
             </tr>
@@ -106,9 +106,9 @@
                                 <td>{{ $student['contents'][$contentId] ?? '-' }}</td>
                             @endforeach
                             <td class="achievement">{{ $student['indicators'][$indicator['id']] ?? '-' }}</td>
-                            <td>{{ $student['capacityRecoverScores'][$capacity['id']] ?? '-' }}</td>
                         @endforeach
                     @endforeach
+                    <td class="achievement">{{ $student['recoverScore'] ?? '-' }}</td>
                     <td class="final">{{ $student['final'] }}</td>
                 </tr>
             @endforeach
@@ -128,9 +128,7 @@
         <tr>
             <td>DOCENTE</td>
             <td class="spacer"></td>
-            <td>JEFE DE UNIDAD ACADÉMICA</td>
-            <td class="spacer"></td>
-            <td>DIRECCIÓN GENERAL</td>
+            <td>COORDINADOR ACADÉMICO</td>
         </tr>
     </table>
 </body>

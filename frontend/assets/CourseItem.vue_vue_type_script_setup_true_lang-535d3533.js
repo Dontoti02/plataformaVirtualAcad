@@ -204,6 +204,13 @@ const CourseItem = defineComponent({
                         { color: "primary", label: "", size: isTeacher ? "small" : undefined },
                         { default: () => ` Ciclo ${course.cycle} ` }
                       ),
+                      course.credits !== null && course.credits !== undefined && Number(course.credits) > 0
+                        ? h(
+                            VChip,
+                            { color: "success", variant: "tonal", label: "", size: isTeacher ? "small" : undefined },
+                            { default: () => `${course.credits} créd.` }
+                          )
+                        : null,
                       isTeacher && course.section
                         ? h(
                             VChip,
