@@ -4,11 +4,12 @@ import {
   l as ref,
   J as computed,
   G as watch,
+  cd as onMounted,
+  df as onBeforeUnmount,
   h,
   W as VBtn,
   L as VCard,
   ay as VCardText,
-  aw as VTextField,
   aB as toast,
   aA as confirmDialog,
   a0 as pushScopeId,
@@ -121,6 +122,16 @@ const hasAtMost2Decimals = (v) => {
   return Number.isFinite(n) && Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;
 };
 const formatDecimal = (v) => (Number.isFinite(Number(v)) ? String(round2(v)) : "-");
+const normalizeGradeStr = (val) => {
+  if (val === null || val === undefined) return "";
+  return String(val).replace(/,/g, ".").replace(/\s+/g, "").trim();
+};
+const isValidGradeStr = (str) => {
+  if (str === "") return true;
+  if (!/^\d{1,2}(\.\d{1,2})?$/.test(str)) return false;
+  const num = Number(str);
+  return Number.isFinite(num) && num >= 0 && num <= 20 && hasAtMost2Decimals(num);
+};
 
 const EvaluationControlTableDef = defineComponent({
   __name: "EvaluationControlTable",
@@ -252,21 +263,19 @@ const EvaluationControlTableDef = defineComponent({
 
     const isDirectDirty = (student, colKey) => directDraftKey(student.id, colKey) in directDraft.value;
 
-    const isDirectStrValid = (str) => {
-      if (str === "") return true;
-      const num = Number(str);
-      return Number.isFinite(num) && num >= 0 && num <= 20 && hasAtMost2Decimals(num);
-    };
+    const isDirectStrValid = (str) => isValidGradeStr(str);
 
     const setDirectInput = (student, colKey, val) => {
       const key = directDraftKey(student.id, colKey);
-      const str = val === null || val === undefined ? "" : String(val).trim();
-      const saved = getSavedDirectStr(student, colKey);
+      const str = normalizeGradeStr(val);
+      const saved = normalizeGradeStr(getSavedDirectStr(student, colKey));
+      const next = { ...directDraft.value };
       if (str === saved) {
-        delete directDraft.value[key];
+        delete next[key];
       } else {
-        directDraft.value[key] = str;
+        next[key] = str;
       }
+      directDraft.value = next;
       gradesError.value = null;
     };
 
@@ -291,7 +300,8 @@ const EvaluationControlTableDef = defineComponent({
     });
 
     const hasDirtyGrades = computed(() => dirtyDirectList.value.length > 0);
-    const allDirtyGradesValid = computed(() => dirtyDirectList.value.every((entry) => entry.valid));
+    const invalidDirtyGradesCount = computed(() => dirtyDirectList.value.filter((entry) => !entry.valid).length);
+    const allDirtyGradesValid = computed(() => invalidDirtyGradesCount.value === 0);
 
     const getColumnNumericScore = (student, colKey) => {
       const key = String(colKey);
@@ -335,21 +345,19 @@ const EvaluationControlTableDef = defineComponent({
 
     const isRecoverDirty = (student) => String(student.id) in recoverDraft.value;
 
-    const isRecoverStrValid = (str) => {
-      if (str === "") return true;
-      const num = Number(str);
-      return Number.isFinite(num) && num >= 0 && num <= 20 && hasAtMost2Decimals(num);
-    };
+    const isRecoverStrValid = (str) => isValidGradeStr(str);
 
     const setRecoverInput = (student, val) => {
       const key = String(student.id);
-      const str = val === null || val === undefined ? "" : String(val).trim();
-      const saved = getSavedRecoverStr(student);
+      const str = normalizeGradeStr(val);
+      const saved = normalizeGradeStr(getSavedRecoverStr(student));
+      const next = { ...recoverDraft.value };
       if (str === saved) {
-        delete recoverDraft.value[key];
+        delete next[key];
       } else {
-        recoverDraft.value[key] = str;
+        next[key] = str;
       }
+      recoverDraft.value = next;
       recoveryError.value = null;
     };
 
@@ -357,16 +365,18 @@ const EvaluationControlTableDef = defineComponent({
       const list = [];
       for (const [k, raw] of Object.entries(recoverDraft.value)) {
         const studentId = Number(k);
+        const valid = isRecoverStrValid(raw);
         list.push({
           studentId,
-          value: raw === "" ? null : round2(raw),
-          valid: isRecoverStrValid(raw),
+          value: raw === "" ? null : valid ? round2(raw) : NaN,
+          valid,
         });
       }
       return list;
     });
 
     const hasDirtyRecoveries = computed(() => dirtyRecoveryList.value.length > 0);
+    const invalidDirtyRecoveriesCount = computed(() => dirtyRecoveryList.value.filter((item) => !item.valid).length);
 
     const areAllIndicatorsEvaluated = (student) => {
       let totalInds = 0;
@@ -445,12 +455,22 @@ const EvaluationControlTableDef = defineComponent({
       recoveryError.value = null;
     };
 
+    const focusFirstInvalidInput = () => {
+      if (typeof document === "undefined") return;
+      const el = document.querySelector(".grade-native-input--invalid");
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+        if (typeof el.focus === "function") el.focus();
+      }
+    };
+
     const saveRecovery = async () => {
       recoveryError.value = null;
       if (!hasDirtyRecoveries.value) return;
       if (!canSaveRecovery.value) {
         recoveryError.value =
           "Verifica que las notas de recuperación ingresadas estén entre 0 y 20 (máximo 2 decimales).";
+        focusFirstInvalidInput();
         return;
       }
       const cid = effectiveClassroomId.value;
@@ -485,7 +505,8 @@ const EvaluationControlTableDef = defineComponent({
       gradesError.value = null;
       if (!hasDirtyGrades.value) return;
       if (!allDirtyGradesValid.value) {
-        gradesError.value = "Todas las notas ingresadas deben estar entre 0 y 20 con máximo 2 decimales (o vacías si no se usarán).";
+        gradesError.value = `Hay ${invalidDirtyGradesCount.value} nota(s) inválida(s). Todas las notas deben estar entre 0 y 20 con máximo 2 decimales (o vacías si no se usarán).`;
+        focusFirstInvalidInput();
         return;
       }
       const cid = effectiveClassroomId.value;
@@ -514,6 +535,32 @@ const EvaluationControlTableDef = defineComponent({
         savingGrades.value = false;
       }
     };
+
+    const handleKeydown = (e) => {
+      if (!props.enableEditing) return;
+      if ((e.ctrlKey || e.metaKey) && String(e.key || "").toLowerCase() === "s") {
+        if (hasDirtyGrades.value || (showRecoveryToolbar.value && canEditRecovery.value)) {
+          e.preventDefault();
+          if (hasDirtyGrades.value && !savingGrades.value) {
+            saveDirectGrades();
+          } else if (showRecoveryToolbar.value && canEditRecovery.value && !savingRecovery.value) {
+            saveRecovery();
+          }
+        }
+      }
+    };
+
+    onMounted(() => {
+      if (typeof window !== "undefined") {
+        window.addEventListener("keydown", handleKeydown);
+      }
+    });
+
+    onBeforeUnmount(() => {
+      if (typeof window !== "undefined") {
+        window.removeEventListener("keydown", handleKeydown);
+      }
+    });
 
     const discardDirectGrades = () => {
       directDraft.value = {};
@@ -549,10 +596,14 @@ const EvaluationControlTableDef = defineComponent({
       if (!confirmed) return;
 
       const prefix = `${stu.id}|`;
-      for (const k of Object.keys(directDraft.value)) {
-        if (k.startsWith(prefix)) delete directDraft.value[k];
+      const nextDirect = { ...directDraft.value };
+      for (const k of Object.keys(nextDirect)) {
+        if (k.startsWith(prefix)) delete nextDirect[k];
       }
-      delete recoverDraft.value[String(stu.id)];
+      directDraft.value = nextDirect;
+      const nextRecover = { ...recoverDraft.value };
+      delete nextRecover[String(stu.id)];
+      recoverDraft.value = nextRecover;
 
       if (!hasSaved) {
         toast.info("Se limpiaron los cambios sin guardar de la fila.");
@@ -576,6 +627,263 @@ const EvaluationControlTableDef = defineComponent({
       } finally {
         clearingStudentId.value = null;
       }
+    };
+
+    const renderGradeActionBar = (position) => {
+      if (!props.enableEditing || !hasIndicators.value || (!hasDirectFields.value && !canEditRecovery.value)) {
+        return null;
+      }
+      const hasAnyGrades = hasDirtyGrades.value;
+      const hasAnyRec = showRecoveryToolbar.value && canEditRecovery.value;
+      const hasInvalidGrades = hasAnyGrades && invalidDirtyGradesCount.value > 0;
+      const hasInvalidRec = hasAnyRec && invalidDirtyRecoveriesCount.value > 0;
+      const barClass =
+        position === "bottom"
+          ? ["grade-action-bar grade-action-bar--bottom px-4 py-3", hasAnyGrades || hasAnyRec ? "grade-action-bar--dirty" : ""]
+          : ["grade-action-bar px-4 py-3", hasAnyGrades || hasAnyRec ? "grade-action-bar--dirty" : ""];
+
+      return withScope(() =>
+        h("div", { class: barClass }, [
+          h("div", { class: "d-flex flex-wrap align-center justify-space-between gap-3" }, [
+            h("div", { class: "grade-action-status" }, [
+              hasAnyGrades
+                ? h(
+                    "div",
+                    { class: ["text-subtitle-2 font-weight-bold", hasInvalidGrades ? "text-error" : ""] },
+                    hasInvalidGrades
+                      ? `Notas modificadas (${dirtyDirectList.value.length}) · ${invalidDirtyGradesCount.value} inválida(s) en rojo`
+                      : `Notas modificadas (${dirtyDirectList.value.length}) sin guardar`
+                  )
+                : hasAnyRec
+                  ? h(
+                      "div",
+                      { class: ["text-subtitle-2 font-weight-bold", hasInvalidRec ? "text-error" : ""] },
+                      `Recuperaciones modificadas (${dirtyRecoveryList.value.length}) sin guardar`
+                    )
+                  : h(
+                      "div",
+                      { class: "text-caption text-medium-emphasis" },
+                      position === "top"
+                        ? "Ingresa notas (0–20, hasta 2 decimales) en las casillas habilitadas. Las casillas vacías no promedian dentro de un indicador, pero el promedio final solo se calcula cuando todos los indicadores tengan al menos una nota. Aprobatoria ≥ 13; recuperación final (solo docente) entre 10 y < 13."
+                        : "Sin cambios pendientes por guardar."
+                    ),
+              hasAnyGrades
+                ? h(
+                    "div",
+                    { class: "text-caption text-medium-emphasis" },
+                    hasInvalidGrades
+                      ? "Revisa las casillas resaltadas en rojo (solo valores entre 0 y 20 con máximo 2 decimales)."
+                      : "Los promedios se precalculan en vivo. Pulsa «Guardar notas» (o Ctrl+S) para registrar en el sistema."
+                  )
+                : hasAnyRec
+                  ? h(
+                      "div",
+                      { class: "text-caption text-medium-emphasis" },
+                      "Solo aplica cuando el promedio base está entre 10 y < 13. La nota ingresada reemplaza a todas las demás notas en el promedio final."
+                    )
+                  : null,
+            ]),
+            h("div", { class: "d-flex flex-wrap align-center gap-2" }, [
+              hasInvalidGrades || hasInvalidRec
+                ? h(
+                    VBtn,
+                    {
+                      variant: "tonal",
+                      color: "error",
+                      size: "small",
+                      class: "text-none",
+                      "prepend-icon": "mdi-alert-circle-outline",
+                      onClick: focusFirstInvalidInput,
+                    },
+                    { default: () => "Ver casilla inválida" }
+                  )
+                : null,
+              hasAnyGrades
+                ? h(
+                    VBtn,
+                    {
+                      variant: "outlined",
+                      color: "secondary",
+                      size: "small",
+                      class: "text-none",
+                      disabled: savingGrades.value,
+                      onClick: discardDirectGrades,
+                    },
+                    { default: () => "Descartar" }
+                  )
+                : null,
+              hasDirectFields.value
+                ? h(
+                    VBtn,
+                    {
+                      color: hasInvalidGrades ? "error" : "primary",
+                      variant: hasAnyGrades ? "flat" : "tonal",
+                      size: "small",
+                      class: "text-none",
+                      "prepend-icon": "mdi-content-save",
+                      loading: savingGrades.value,
+                      disabled: !hasAnyGrades || savingGrades.value,
+                      onClick: saveDirectGrades,
+                    },
+                    { default: () => (hasAnyGrades ? `Guardar notas (${dirtyDirectList.value.length})` : "Guardar notas") }
+                  )
+                : null,
+              hasAnyRec
+                ? h(
+                    VBtn,
+                    {
+                      variant: "outlined",
+                      color: "secondary",
+                      size: "small",
+                      class: "text-none",
+                      disabled: savingRecovery.value,
+                      onClick: discardRecoveries,
+                    },
+                    { default: () => "Descartar recup." }
+                  )
+                : null,
+              hasAnyRec
+                ? h(
+                    VBtn,
+                    {
+                      color: hasInvalidRec ? "error" : "primary",
+                      variant: "flat",
+                      size: "small",
+                      class: "text-none",
+                      "prepend-icon": "mdi-content-save",
+                      loading: savingRecovery.value,
+                      disabled: savingRecovery.value,
+                      onClick: saveRecovery,
+                    },
+                    { default: () => `Guardar recuperaciones (${dirtyRecoveryList.value.length})` }
+                  )
+                : null,
+            ]),
+          ]),
+          position === "top" && gradesError.value
+            ? h(
+                VAlert,
+                { type: "error", variant: "tonal", density: "compact", class: "mt-3" },
+                { default: () => gradesError.value }
+              )
+            : null,
+          position === "top" && recoveryError.value
+            ? h(
+                VAlert,
+                { type: "warning", variant: "tonal", density: "compact", class: "mt-3" },
+                { default: () => recoveryError.value }
+              )
+            : null,
+        ])
+      );
+    };
+
+    const renderFloatingSaveDock = () => {
+      if (!props.enableEditing) return null;
+      const hasAnyGrades = hasDirtyGrades.value;
+      const hasAnyRec = showRecoveryToolbar.value && canEditRecovery.value;
+      if (!hasAnyGrades && !hasAnyRec) return null;
+
+      const hasInvalidGrades = hasAnyGrades && invalidDirtyGradesCount.value > 0;
+      const hasInvalidRec = hasAnyRec && invalidDirtyRecoveriesCount.value > 0;
+
+      return withScope(() =>
+        h("div", { class: "grade-floating-dock", role: "region", "aria-label": "Guardar calificaciones" }, [
+          h("div", { class: "grade-floating-dock__inner" }, [
+            h("div", { class: "grade-floating-dock__info" }, [
+              hasAnyGrades
+                ? h(
+                    "span",
+                    { class: ["text-body-2 font-weight-bold", hasInvalidGrades ? "text-error" : ""] },
+                    hasInvalidGrades
+                      ? `${dirtyDirectList.value.length} cambio(s) · ${invalidDirtyGradesCount.value} inválida(s)`
+                      : `${dirtyDirectList.value.length} nota(s) sin guardar`
+                  )
+                : h(
+                    "span",
+                    { class: ["text-body-2 font-weight-bold", hasInvalidRec ? "text-error" : ""] },
+                    `${dirtyRecoveryList.value.length} recuperación(es) sin guardar`
+                  ),
+            ]),
+            h("div", { class: "d-flex flex-wrap align-center gap-2" }, [
+              hasInvalidGrades || hasInvalidRec
+                ? h(
+                    VBtn,
+                    {
+                      variant: "tonal",
+                      color: "error",
+                      size: "small",
+                      class: "text-none",
+                      "prepend-icon": "mdi-alert-circle-outline",
+                      onClick: focusFirstInvalidInput,
+                    },
+                    { default: () => "Ver error" }
+                  )
+                : null,
+              hasAnyGrades
+                ? h(
+                    VBtn,
+                    {
+                      variant: "outlined",
+                      color: "secondary",
+                      size: "small",
+                      class: "text-none",
+                      disabled: savingGrades.value,
+                      onClick: discardDirectGrades,
+                    },
+                    { default: () => "Descartar" }
+                  )
+                : null,
+              hasAnyGrades
+                ? h(
+                    VBtn,
+                    {
+                      color: hasInvalidGrades ? "error" : "primary",
+                      variant: "flat",
+                      size: "small",
+                      class: "text-none",
+                      "prepend-icon": "mdi-content-save",
+                      loading: savingGrades.value,
+                      disabled: savingGrades.value,
+                      onClick: saveDirectGrades,
+                    },
+                    { default: () => `Guardar notas (${dirtyDirectList.value.length})` }
+                  )
+                : null,
+              hasAnyRec
+                ? h(
+                    VBtn,
+                    {
+                      variant: "outlined",
+                      color: "secondary",
+                      size: "small",
+                      class: "text-none",
+                      disabled: savingRecovery.value,
+                      onClick: discardRecoveries,
+                    },
+                    { default: () => "Descartar" }
+                  )
+                : null,
+              hasAnyRec
+                ? h(
+                    VBtn,
+                    {
+                      color: hasInvalidRec ? "error" : "primary",
+                      variant: "flat",
+                      size: "small",
+                      class: "text-none",
+                      "prepend-icon": "mdi-content-save",
+                      loading: savingRecovery.value,
+                      disabled: savingRecovery.value,
+                      onClick: saveRecovery,
+                    },
+                    { default: () => `Guardar recup. (${dirtyRecoveryList.value.length})` }
+                  )
+                : null,
+            ]),
+          ]),
+        ])
+      );
     };
 
     return () =>
@@ -624,103 +932,7 @@ const EvaluationControlTableDef = defineComponent({
 
         h(VCard, null, {
           default: () => [
-            props.enableEditing && hasDirectFields.value && !hasDirtyGrades.value
-              ? withScope(() =>
-                  h("div", { class: "grade-hint-bar px-4 py-2 text-caption text-medium-emphasis d-flex align-center gap-2" }, [
-                    h("span", null, "Ingresa notas (0–20, hasta 2 decimales) en los campos habilitados por indicador. Las casillas vacías no promedian dentro de un indicador, pero el promedio final solo se calcula cuando todos los indicadores tengan al menos una nota registrada. Aprobatoria ≥ 13; la recuperación final (solo docente) se habilita con promedio entre 10 y < 13 y reemplaza a todas las demás notas."),
-                  ])
-                )
-              : null,
-
-            props.enableEditing && hasDirtyGrades.value
-              ? withScope(() =>
-                  h("div", { class: "grade-toolbar px-4 py-3" }, [
-                    h("div", { class: "d-flex flex-wrap align-center justify-space-between gap-3" }, [
-                      h("div", null, [
-                        h("div", { class: "text-subtitle-2 font-weight-bold" }, `Notas modificadas (${dirtyDirectList.value.length})`),
-                        h("div", { class: "text-caption text-medium-emphasis" }, "Los promedios mostrados se están precalculando en vivo. Haz clic en Guardar notas para registrar en el sistema."),
-                      ]),
-                      h("div", { class: "d-flex gap-2" }, [
-                        h(
-                          VBtn,
-                          {
-                            variant: "outlined",
-                            color: "secondary",
-                            class: "text-none",
-                            disabled: savingGrades.value,
-                            onClick: discardDirectGrades,
-                          },
-                          { default: () => "Descartar" }
-                        ),
-                        h(
-                          VBtn,
-                          {
-                            color: "primary",
-                            class: "text-none",
-                            "prepend-icon": "mdi-content-save",
-                            loading: savingGrades.value,
-                            disabled: !allDirtyGradesValid.value || savingGrades.value,
-                            onClick: saveDirectGrades,
-                          },
-                          { default: () => "Guardar notas" }
-                        ),
-                      ]),
-                    ]),
-                    gradesError.value
-                      ? h(
-                          VAlert,
-                          { type: "error", variant: "tonal", density: "compact", class: "mt-3" },
-                          { default: () => gradesError.value }
-                        )
-                      : null,
-                  ])
-                )
-              : null,
-
-            showRecoveryToolbar.value && canEditRecovery.value
-              ? withScope(() =>
-                  h("div", { class: "recovery-toolbar px-4 py-3" }, [
-                    h("div", { class: "d-flex flex-wrap align-center justify-space-between gap-3" }, [
-                      h("div", null, [
-                        h("div", { class: "text-subtitle-2 font-weight-bold" }, `Recuperaciones modificadas (${dirtyRecoveryList.value.length})`),
-                        h("div", { class: "text-caption text-medium-emphasis" }, "Solo aplica cuando el promedio base está entre 10 y < 13. La nota ingresada reemplaza a todas las demás notas en el promedio final."),
-                      ]),
-                      h("div", { class: "d-flex gap-2" }, [
-                        h(
-                          VBtn,
-                          {
-                            variant: "outlined",
-                            color: "secondary",
-                            class: "text-none",
-                            disabled: savingRecovery.value,
-                            onClick: discardRecoveries,
-                          },
-                          { default: () => "Descartar" }
-                        ),
-                        h(
-                          VBtn,
-                          {
-                            color: "primary",
-                            class: "text-none",
-                            "prepend-icon": "mdi-content-save",
-                            loading: savingRecovery.value,
-                            disabled: !canSaveRecovery.value || savingRecovery.value,
-                            onClick: saveRecovery,
-                          },
-                          { default: () => "Guardar recuperaciones" }
-                        ),
-                      ]),
-                    ]),
-                    recoveryError.value
-                      ? h(
-                          VAlert,
-                          { type: "warning", variant: "tonal", density: "compact", class: "mt-3" },
-                          { default: () => recoveryError.value }
-                        )
-                      : null,
-                  ])
-                )
-              : null,
+            renderGradeActionBar("top"),
 
             hasIndicators.value
               ? withScope(() =>
@@ -803,22 +1015,21 @@ const EvaluationControlTableDef = defineComponent({
                                     const dirty = isDirectDirty(stu, keyStr);
                                     const valid = isDirectStrValid(strVal);
                                     return h("td", { key: `r-${colKey}`, class: "col-score grade-cell" }, [
-                                      h(VTextField, {
-                                        "model-value": strVal,
-                                        type: "number",
-                                        min: "0",
-                                        max: "20",
-                                        step: "0.01",
+                                      h("input", {
+                                        type: "text",
+                                        inputmode: "decimal",
+                                        autocomplete: "off",
+                                        spellcheck: "false",
+                                        value: strVal,
                                         placeholder: "-",
-                                        density: "compact",
-                                        variant: "outlined",
-                                        "hide-details": "",
+                                        "aria-label": `${stu.name} - ${directFieldMap.value[keyStr]?.title || "Nota"}`,
                                         class: [
-                                          "grade-input",
-                                          dirty ? "grade-input--dirty" : "",
-                                          !valid ? "grade-input--invalid" : "",
+                                          "grade-native-input",
+                                          dirty ? "grade-native-input--dirty" : "",
+                                          !valid ? "grade-native-input--invalid" : "",
                                         ],
-                                        "onUpdate:modelValue": (val) => setDirectInput(stu, keyStr, val),
+                                        onInput: (e) => setDirectInput(stu, keyStr, e.target.value),
+                                        onChange: (e) => setDirectInput(stu, keyStr, e.target.value),
                                       }),
                                     ]);
                                   }
@@ -849,23 +1060,23 @@ const EvaluationControlTableDef = defineComponent({
                                       "Guardar"
                                     )
                                   : stu.recoveryEligible
-                                    ? h(VTextField, {
+                                    ? h("input", {
                                         key: `rec-${stu.id}`,
-                                        "model-value": getRecoverInputStr(stu),
-                                        type: "number",
-                                        min: "0",
-                                        max: "20",
-                                        step: "0.01",
+                                        type: "text",
+                                        inputmode: "decimal",
+                                        autocomplete: "off",
+                                        spellcheck: "false",
+                                        value: getRecoverInputStr(stu),
                                         placeholder: "-",
-                                        density: "compact",
-                                        variant: "outlined",
-                                        "hide-details": "",
+                                        "aria-label": `Recuperación - ${stu.name}`,
                                         class: [
-                                          "recovery-input",
-                                          isRecoverDirty(stu) ? "grade-input--dirty" : "",
-                                          !isRecoverStrValid(getRecoverInputStr(stu)) ? "grade-input--invalid" : "",
+                                          "grade-native-input",
+                                          "recovery-native-input",
+                                          isRecoverDirty(stu) ? "grade-native-input--dirty" : "",
+                                          !isRecoverStrValid(getRecoverInputStr(stu)) ? "grade-native-input--invalid" : "",
                                         ],
-                                        "onUpdate:modelValue": (val) => setRecoverInput(stu, val),
+                                        onInput: (e) => setRecoverInput(stu, e.target.value),
+                                        onChange: (e) => setRecoverInput(stu, e.target.value),
                                       })
                                     : isCourseBelowRecoveryFloor(stu)
                                       ? h(
@@ -933,8 +1144,12 @@ const EvaluationControlTableDef = defineComponent({
               : withScope(() =>
                   h("div", { class: "pa-8 text-center text-medium-emphasis" }, "Esta unidad didáctica todavía no tiene capacidades e indicadores registrados.")
                 ),
+
+            renderGradeActionBar("bottom"),
           ],
         }),
+
+        renderFloatingSaveDock(),
       ]);
   },
 });

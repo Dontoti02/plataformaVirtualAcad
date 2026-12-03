@@ -65,8 +65,8 @@ class NoteHelper
         $validator = Validator::make($request->all(), [
             'classroom_id' => 'required|integer|exists:classroom,id',
             'grades' => 'required|array|min:1',
-            'grades.*.studentId' => 'required|integer|exists:person,id',
-            'grades.*.fieldId' => 'required|integer|exists:indicator_grade_field,id',
+            'grades.*.studentId' => 'required|integer|min:1',
+            'grades.*.fieldId' => 'required|integer|min:1',
             'grades.*.value' => 'nullable|numeric|min:0|max:20',
         ]);
 

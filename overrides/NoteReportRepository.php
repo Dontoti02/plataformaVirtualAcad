@@ -534,6 +534,8 @@ class NoteReportRepository
             ->join('indicator', 'indicator_grade_field.indicator_id', '=', 'indicator.id')
             ->join('capacity', 'indicator.capacity_id', '=', 'capacity.id')
             ->where('capacity.classroom_id', $classroomId)
+            ->whereNull('capacity.deleted_at')
+            ->whereNull('indicator.deleted_at')
             ->pluck('indicator_grade_field.id')
             ->map(fn ($id) => (int) $id)
             ->flip();
@@ -546,6 +548,8 @@ class NoteReportRepository
 
         $now = now();
         $affectedStudents = [];
+        $upsertByKey = [];
+        $deleteByStudent = [];
 
         foreach ($grades as $entry) {
             $studentId = (int) $entry['studentId'];
@@ -559,34 +563,51 @@ class NoteReportRepository
                 throw new Exception('El estudiante no pertenece a esta unidad didáctica.');
             }
 
+            $pairKey = $studentId . ':' . $fieldId;
             if ($rawValue === null || $rawValue === '') {
-                DB::table('student_indicator_grade')
-                    ->where('person_id', $studentId)
-                    ->where('indicator_grade_field_id', $fieldId)
-                    ->delete();
+                unset($upsertByKey[$pairKey]);
+                $deleteByStudent[$studentId][$fieldId] = $fieldId;
             } else {
-                $numericScore = round((float) $rawValue, 2);
-                DB::table('student_indicator_grade')->upsert(
-                    [[
-                        'person_id' => $studentId,
-                        'indicator_grade_field_id' => $fieldId,
-                        'score' => $numericScore,
-                        'created_by' => $user->id,
-                        'updated_by' => $user->id,
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ]],
-                    ['person_id', 'indicator_grade_field_id'],
-                    ['score', 'updated_by', 'updated_at'],
-                );
+                unset($deleteByStudent[$studentId][$fieldId]);
+                $upsertByKey[$pairKey] = [
+                    'person_id' => $studentId,
+                    'indicator_grade_field_id' => $fieldId,
+                    'score' => round((float) $rawValue, 2),
+                    'created_by' => $user->id,
+                    'updated_by' => $user->id,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
             }
 
             $affectedStudents[$studentId] = true;
         }
 
-        foreach (array_keys($affectedStudents) as $personId) {
-            CapacityScoreRepository::recalculate($classroomId, (int) $personId);
-        }
+        DB::transaction(function () use ($classroomId, $deleteByStudent, $upsertByKey, $affectedStudents) {
+            foreach ($deleteByStudent as $studentId => $fieldIds) {
+                if (empty($fieldIds)) {
+                    continue;
+                }
+                DB::table('student_indicator_grade')
+                    ->where('person_id', $studentId)
+                    ->whereIn('indicator_grade_field_id', array_values($fieldIds))
+                    ->delete();
+            }
+
+            if (!empty($upsertByKey)) {
+                foreach (array_chunk(array_values($upsertByKey), 500) as $chunk) {
+                    DB::table('student_indicator_grade')->upsert(
+                        $chunk,
+                        ['person_id', 'indicator_grade_field_id'],
+                        ['score', 'updated_by', 'updated_at'],
+                    );
+                }
+            }
+
+            foreach (array_keys($affectedStudents) as $personId) {
+                CapacityScoreRepository::recalculate($classroomId, (int) $personId);
+            }
+        });
 
         return self::report(new Request(['classroom_id' => $classroomId]));
     }

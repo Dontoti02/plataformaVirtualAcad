@@ -182,6 +182,7 @@ class EvaluationRepository
             $rest = implode(' ', array_slice($names, 2));
             $rest = ucwords(strtolower($rest));
             $participant->names = "$firstTwo, $rest";
+            $participant->score = max(0, min(20, (int) round((float) ($participant->score ?? 0), 0, PHP_ROUND_HALF_UP)));
         }
 
         return $result;
