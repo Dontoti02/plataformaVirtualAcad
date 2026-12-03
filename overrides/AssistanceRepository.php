@@ -333,6 +333,48 @@ class AssistanceRepository
         });
     }
 
+    public static function markAll(Request $request): array
+    {
+        $session = SessionManager::get();
+
+        $user = User::find($session->id);
+
+        ClassroomHelper::validateTeacherAccess($user->person_id, (int) $request->classroom_id);
+        PeriodHelper::validateByClassroom((int) $request->classroom_id);
+
+        $classroom = Classroom::byKey('id', (int) $request->classroom_id);
+        $targetDate = (string) $request->date;
+
+        self::syncMissingParticipantsForDate($classroom, $targetDate);
+
+        $rawStatus = $request->input('status');
+        $status = ($rawStatus === null || $rawStatus === '') ? null : (string) $rawStatus;
+
+        return DB::transaction(function () use ($classroom, $targetDate, $status) {
+            $query = $classroom->assistances()
+                ->whereDate('created_at', $targetDate)
+                ->whereNull('deleted_at');
+
+            if (!(clone $query)->exists()) {
+                throw new Exception('No existe lista de asistencia registrada para la fecha seleccionada.');
+            }
+
+            $now = Carbon::now();
+            $updated = (clone $query)->update([
+                'status'     => $status,
+                'date'       => $status !== null ? $now : null,
+                'reason'     => null,
+                'updated_at' => $now,
+            ]);
+
+            return [
+                'date'    => $targetDate,
+                'status'  => $status,
+                'updated' => $updated,
+            ];
+        });
+    }
+
     public static function list(Request $request)
     {
         $session = SessionManager::get();
@@ -357,6 +399,10 @@ class AssistanceRepository
 
             if ($request->input('action') === 'link_session') {
                 return self::linkSession($request);
+            }
+
+            if ($request->input('action') === 'mark_all') {
+                return self::markAll($request);
             }
 
             self::syncMissingParticipantsForDate($classroom, (string) $request->date);

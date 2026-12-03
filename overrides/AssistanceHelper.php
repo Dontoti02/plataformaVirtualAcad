@@ -30,6 +30,11 @@ class AssistanceHelper
             return;
         }
 
+        if ($is_teacher && $request->input('action') === 'mark_all') {
+            self::validateMarkAllRequest($request);
+            return;
+        }
+
         $required = $is_teacher ? "required" : "nullable";
 
         $validator = Validator::make($request->all(), [
@@ -51,6 +56,19 @@ class AssistanceHelper
             "session_name"         => "nullable|string|max:255",
             "create_content_group" => "nullable|boolean",
             "unlink"               => "nullable|boolean",
+        ]);
+
+        if ($validator->fails()) {
+            throw new Exception($validator->errors()->first());
+        }
+    }
+
+    public static function validateMarkAllRequest($request)
+    {
+        $validator = Validator::make($request->all(), [
+            "classroom_id" => "required|numeric|exists:classroom,id",
+            "date"         => "required|date|date_format:Y-m-d",
+            "status"       => "nullable|string|in:attended,absence",
         ]);
 
         if ($validator->fails()) {
